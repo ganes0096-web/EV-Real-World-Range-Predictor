@@ -17,9 +17,65 @@ def load_model():
 
 model = load_model()
 
+
 # Custom design
 st.markdown("""
 <style>
+.stApp {
+    background-color: #f4f8f5;
+}
+
+.main-title {
+    font-size: 38px;
+    font-weight: bold;
+    color: #087f5b;
+}
+
+.subtitle {
+    color: #52665d;
+    font-size: 17px;
+}
+
+.result-card {
+    background-color: #e0f5e9;
+    padding: 25px;
+    border-radius: 15px;
+    text-align: center;
+}
+
+/* Dark number input boxes */
+.stNumberInput input {
+    background-color: #1e293b !important;
+    color: #ffffff !important;
+    border: 1px solid #475569 !important;
+}
+
+/* Dark dropdown boxes */
+.stSelectbox div[data-baseweb="select"] {
+    background-color: #1e293b !important;
+    color: #ffffff !important;
+}
+
+/* Dropdown selected text */
+.stSelectbox div[data-baseweb="select"] * {
+    color: #ffffff !important;
+}
+
+/* Input labels */
+.stNumberInput label,
+.stSelectbox label {
+    color: #263b32 !important;
+    font-weight: 600;
+}
+
+/* Input focus */
+.stNumberInput input:focus {
+    border: 1px solid #087f5b !important;
+    box-shadow: 0 0 0 1px #087f5b !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
 .stApp {
     background-color: #f4f8f5;
 }
@@ -74,7 +130,7 @@ with col2:
     ac = st.selectbox("AC Usage", [0, 1],
                       format_func=lambda x: "Off" if x == 0 else "On")
 
-st.divider()
+st.divider() 
 
 # Prediction
 if st.button("⚡ Predict EV Range", use_container_width=True):
