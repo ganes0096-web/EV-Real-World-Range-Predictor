@@ -61,11 +61,20 @@ st.markdown("""
     color: #ffffff !important;
 }
 
-/* Input labels */
+/* Input labels and vehicle information text */
 .stNumberInput label,
-.stSelectbox label {
+.stSelectbox label,
+.stMarkdown,
+.stSubheader,
+.stMetric label {
     color: #263b32 !important;
     font-weight: 600;
+}
+
+/* General text */
+.stApp p,
+.stApp span {
+    color: #263b32;
 }
 
 /* Input focus */
@@ -76,134 +85,68 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-.stApp {
-    background-color: #f4f8f5;
-}
-.main-title {
-    font-size: 38px;
-    font-weight: bold;
-    color: #087f5b;
-}
-.subtitle {
-    color: #52665d;
-    font-size: 17px;
-}
-.result-card {
-    background-color: #e0f5e9;
-    padding: 25px;
-    border-radius: 15px;
-    text-align: center;
-}
-</style>
-""", unsafe_allow_html=True)
-
 # Header
 st.markdown(
     '<div class="main-title">🔋 EV Real-World Range Predictor</div>',
     unsafe_allow_html=True
 )
+
 st.markdown(
-    '<div class="subtitle">Smart electric vehicle range estimation using Machine Learning</div>',
+    '<p class="subtitle">Predict the estimated real-world driving range of an electric vehicle.</p>',
     unsafe_allow_html=True
 )
 
 st.divider()
 
-st.subheader("🚗 Vehicle Information")
+st.subheader("🚗 Enter Vehicle Details")
 
-col1, col2 = st.columns(2)
+col1, col2, col3 = st.columns(3)
 
 with col1:
-    battery = st.number_input("Battery Capacity (kWh)", 1.0, 200.0, 60.0)
-    motor = st.number_input("Motor Power (kW)", 1.0, 500.0, 100.0)
-    weight = st.number_input("Vehicle Weight (kg)", 500.0, 5000.0, 1800.0)
-    speed = st.number_input("Average Speed (km/h)", 1.0, 150.0, 50.0)
-    temperature = st.number_input("Temperature (°C)", -20.0, 60.0, 25.0)
-    efficiency = st.number_input("Motor Efficiency (%)", 1.0, 100.0, 90.0)
+    battery_capacity = st.number_input("Battery Capacity (kWh)", min_value=10.0, max_value=200.0, value=60.0)
+    motor_power = st.number_input("Motor Power (kW)", min_value=10.0, max_value=500.0, value=100.0)
+    vehicle_weight = st.number_input("Vehicle Weight (kg)", min_value=500.0, max_value=4000.0, value=1500.0)
+    avg_speed = st.number_input("Average Driving Speed (km/h)", min_value=10.0, max_value=150.0, value=60.0)
 
 with col2:
-    passengers = st.number_input("Passengers", 1, 10, 2)
-    battery_age = st.number_input("Battery Age (years)", 0.0, 30.0, 1.0)
-    terrain = st.selectbox("Terrain Type (dataset code)", [0, 1, 2])
-    traffic = st.selectbox("Traffic Condition (dataset code)", [0, 1, 2])
-    driving = st.selectbox("Driving Style (dataset code)", [0, 1, 2])
-    ac = st.selectbox("AC Usage", [0, 1],
-                      format_func=lambda x: "Off" if x == 0 else "On")
+    temperature = st.number_input("Ambient Temperature (°C)", min_value=-10.0, max_value=55.0, value=25.0)
+    motor_efficiency = st.number_input("Motor Efficiency (%)", min_value=50.0, max_value=100.0, value=90.0)
+    passengers = st.number_input("Passengers", min_value=1, max_value=8, value=2)
+    battery_age = st.number_input("Battery Age (years)", min_value=0.0, max_value=20.0, value=1.0)
 
-st.divider() 
+with col3:
+    ac_usage = st.selectbox("AC Usage", [0, 1], format_func=lambda x: "Off" if x == 0 else "On")
+    terrain = st.selectbox("Terrain Type", [0, 1, 2])
+    traffic = st.selectbox("Traffic Condition", [0, 1, 2])
+    driving_style = st.selectbox("Driving Style", [0, 1, 2])
 
-# Prediction
-if st.button("⚡ Predict EV Range", use_container_width=True):
+st.divider()
 
+if st.button("🔍 Predict EV Range", type="primary", use_container_width=True):
     input_data = pd.DataFrame([{
-        "battery_capacity_kWh": battery,
-        "motor_power_kW": motor,
-        "vehicle_weight_kg": weight,
-        "avg_driving_speed_kmh": speed,
+        "battery_capacity_kWh": battery_capacity,
+        "motor_power_kW": motor_power,
+        "vehicle_weight_kg": vehicle_weight,
+        "avg_driving_speed_kmh": avg_speed,
         "ambient_temperature_C": temperature,
-        "motor_efficiency_pct": efficiency,
+        "motor_efficiency_pct": motor_efficiency,
         "passengers": passengers,
         "battery_age_years": battery_age,
+        "ac_usage": ac_usage,
         "terrain_type": terrain,
         "traffic_condition": traffic,
-        "driving_style": driving,
-        "ac_usage": ac
+        "driving_style": driving_style
     }])
 
     prediction = model.predict(input_data)[0]
 
-    st.success("Prediction Generated Successfully!")
+    st.markdown("### Estimated Real-World Range")
+    st.metric("Predicted Range", f"{prediction:.2f} km")
 
-    st.markdown("### 📊 Prediction Dashboard")
-
-    result_col, info_col = st.columns(2)
-
-    with result_col:
-        st.metric(
-            label="Predicted Driving Range",
-            value=f"{prediction:.2f} km"
-        )
-
-    with info_col:
-        st.metric(
-            label="Battery Capacity",
-            value=f"{battery:.1f} kWh"
-        )
-
-    # Range visualization
-    st.subheader("📈 Predicted Range Visualization")
-
-    fig, ax = plt.subplots(figsize=(9, 2.5))
-
-    ax.barh(
-        ["Predicted Range"],
-        [prediction],
-        color="#087f5b"
-    )
-
-    ax.set_xlabel("Distance (km)")
-    ax.set_xlim(0, max(500, prediction * 1.15))
-    ax.grid(axis="x", alpha=0.25)
-
+    fig, ax = plt.subplots()
+    ax.barh(["Predicted Range"], [prediction])
+    ax.set_xlabel("Range (km)")
+    ax.set_title("EV Range Prediction")
     st.pyplot(fig)
-    plt.close(fig)
 
-    # Vehicle summary
-    st.subheader("🚘 Vehicle Input Summary")
-
-    st.dataframe(
-        input_data.T.rename(columns={0: "Input Value"}),
-        use_container_width=True
-    )
-
-    st.caption(
-        "Note: This is an ML-based estimate, not a guaranteed real-world range."
-    )
-
-st.divider()
-
-st.markdown(
-    "### 🌱 Green Mobility | Machine Learning Project"
-)
-st.caption("Developed using Python, Pandas, Scikit-learn and Streamlit.")
-
+    st.info("This is a machine-learning estimate, not a guaranteed real-world driving range.")
