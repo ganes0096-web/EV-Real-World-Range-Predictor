@@ -1,0 +1,11 @@
+battery_capacity,speed,temperature,motor_power,vehicle_load,terrain,actual_range
+30,40,25,40,100,City,240
+40,50,30,50,150,City,260
+50,60,25,60,200,Highway,300
+60,70,20,70,250,Highway,320
+40,80,35,50,150,Highway,190
+50,40,15,60,200,City,280
+60,50,25,80,300,Hilly,240
+70,60,30,90,250,City,310
+80,70,20,100,300,Highway,350
+45,55,28,55,180,City,270
