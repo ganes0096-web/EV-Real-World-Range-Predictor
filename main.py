@@ -67,6 +67,7 @@ try:
 except Exception:
     dataset = None
 
+
 # ============================================================
 # 3. VEHICLE PROFILES
 # ============================================================
@@ -77,37 +78,55 @@ VEHICLE_PROFILES = {
         "motor": 2.5,
         "weight": 110,
         "speed": 35,
-        "passengers": 1
+        "passengers": 1,
+        "icon": "🛵",
+        "description": "Compact electric two-wheeler"
     },
+
     "Electric Motorcycle": {
         "battery": 5.0,
         "motor": 5.0,
         "weight": 150,
         "speed": 50,
-        "passengers": 1
+        "passengers": 1,
+        "icon": "🏍️",
+        "description": "Electric performance two-wheeler"
     },
+
     "Electric Car": {
         "battery": 40.0,
         "motor": 100.0,
         "weight": 1500,
         "speed": 60,
-        "passengers": 2
+        "passengers": 2,
+        "icon": "🚗",
+        "description": "Personal electric vehicle"
     },
+
     "Electric Van": {
         "battery": 60.0,
         "motor": 120.0,
         "weight": 2200,
         "speed": 50,
-        "passengers": 3
+        "passengers": 3,
+        "icon": "🚐",
+        "description": "Electric passenger or cargo van"
     },
+
     "Electric Bus": {
         "battery": 150.0,
         "motor": 200.0,
         "weight": 9000,
         "speed": 40,
-        "passengers": 30
+        "passengers": 30,
+        "icon": "🚌",
+        "description": "Electric public transport vehicle"
     }
 }
+
+if "selected_vehicle" not in st.session_state:
+    st.session_state.selected_vehicle = "Electric Scooter"
+
 
 # ============================================================
 # 4. EV ASSISTANT KNOWLEDGE BASE
@@ -202,8 +221,6 @@ EV_ANSWERS = {
 
 
 def find_answer(question):
-    """Find a predefined EV Assistant answer."""
-
     if question in EV_ANSWERS:
         return EV_ANSWERS[question]
 
@@ -273,14 +290,16 @@ if "assistant_messages" not in st.session_state:
         }
     ]
 
+
 # ============================================================
-# 6. CUSTOM CSS - IMPROVED READABILITY
+# 6. CUSTOM CSS
 # ============================================================
 
 st.markdown("""
 <style>
 
 /* Main application */
+
 .stApp {
     background-color: #F7FAF8 !important;
     color: #17251E !important;
@@ -293,6 +312,7 @@ st.markdown("""
 }
 
 /* Main heading */
+
 .main-heading {
     font-size: 38px;
     font-weight: 800;
@@ -308,6 +328,7 @@ st.markdown("""
 }
 
 /* Hero banner */
+
 .hero {
     background: linear-gradient(120deg, #123D2A, #20754A);
     border-radius: 18px;
@@ -329,6 +350,7 @@ st.markdown("""
 }
 
 /* Section titles */
+
 .section-title {
     color: #173D2A !important;
     font-size: 21px;
@@ -338,8 +360,54 @@ st.markdown("""
 }
 
 /* ==================================================
-   IMPORTANT: HIGH CONTRAST FIELD LABELS
+   SMALL VEHICLE LOGO BUTTONS
    ================================================== */
+
+div[class*="st-key-vehicle_logo_"] {
+    margin-bottom: 3px;
+}
+
+div[class*="st-key-vehicle_logo_"] button {
+    width: 100% !important;
+    min-height: 66px !important;
+    height: 66px !important;
+    padding: 4px !important;
+    border-radius: 13px !important;
+    font-size: 25px !important;
+    font-weight: 600 !important;
+    transition: all 0.2s ease;
+}
+
+/* Unselected vehicle */
+
+div[class*="st-key-vehicle_logo_"] button[kind="secondary"] {
+    background: #FFFFFF !important;
+    color: #24563B !important;
+    border: 1px solid #DCE9E0 !important;
+}
+
+/* Selected vehicle */
+
+div[class*="st-key-vehicle_logo_"] button[kind="primary"] {
+    background: #1D7549 !important;
+    color: #FFFFFF !important;
+    border: 2px solid #1D7549 !important;
+    box-shadow: 0 3px 12px rgba(29, 117, 73, 0.18);
+}
+
+/* Vehicle names */
+
+.vehicle-name {
+    text-align: center;
+    color: #244C35 !important;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+    margin-top: 5px;
+    margin-bottom: 8px;
+}
+
+/* Form labels */
 
 div[data-testid="stWidgetLabel"] {
     opacity: 1 !important;
@@ -363,15 +431,8 @@ div[data-testid="stWidgetLabel"] span {
     text-overflow: clip !important;
 }
 
-/* Ensure widget labels remain visible */
-.stSelectbox label,
-.stNumberInput label,
-.stSlider label {
-    color: #183D2A !important;
-    opacity: 1 !important;
-}
-
 /* Input fields */
+
 div[data-baseweb="input"] input {
     color: #183D2A !important;
     background-color: #FFFFFF !important;
@@ -395,32 +456,31 @@ div[data-testid="stNumberInput"] input {
     border-radius: 9px !important;
 }
 
-/* Slider text */
+/* Slider */
+
 div[data-testid="stSlider"] p {
     color: #183D2A !important;
     font-weight: 700 !important;
 }
 
 /* Main buttons */
-.stButton > button,
+
 .stFormSubmitButton > button {
     background: #1D7549 !important;
     color: #FFFFFF !important;
     border: none !important;
     border-radius: 9px !important;
-    min-height: 42px;
+    min-height: 44px;
     font-weight: 700 !important;
-    transition: 0.2s ease;
 }
 
-.stButton > button:hover,
 .stFormSubmitButton > button:hover {
     background: #155B38 !important;
     color: #FFFFFF !important;
-    border: none !important;
 }
 
 /* Result cards */
+
 .result-card {
     background: #FFFFFF;
     border: 1px solid #E3EEE7;
@@ -448,6 +508,7 @@ div[data-testid="stSlider"] p {
 }
 
 /* Information cards */
+
 .info-card {
     background: #FFFFFF;
     border: 1px solid #E4EEE7;
@@ -462,6 +523,7 @@ div[data-testid="stSlider"] p {
 }
 
 /* Footer */
+
 .footer {
     text-align: center;
     color: #62746A !important;
@@ -469,7 +531,8 @@ div[data-testid="stSlider"] p {
     padding: 25px 0 5px 0;
 }
 
-/* Floating assistant launcher */
+/* Floating chatbot launcher */
+
 .st-key-assistant_launcher {
     position: fixed;
     right: 25px;
@@ -498,6 +561,7 @@ div[data-testid="stSlider"] p {
 }
 
 /* Assistant dialog */
+
 div[data-testid="stDialog"] {
     z-index: 100000;
 }
@@ -513,7 +577,6 @@ div[data-testid="stDialog"] h2 {
     font-weight: 750;
 }
 
-/* Assistant status */
 .chat-caption {
     font-size: 12px;
     color: #52675B !important;
@@ -521,18 +584,19 @@ div[data-testid="stDialog"] h2 {
 }
 
 /* Chat messages */
+
 div[data-testid="stChatMessage"] {
     border-radius: 13px;
     padding: 10px;
     margin-bottom: 9px;
 }
 
-/* Chat message text */
 div[data-testid="stChatMessage"] p {
     color: #243D2E !important;
 }
 
-/* Quick question buttons */
+/* Chatbot quick questions */
+
 div[data-testid="stDialog"] .stButton button {
     background: #F1F7F3 !important;
     color: #24563B !important;
@@ -544,7 +608,6 @@ div[data-testid="stDialog"] .stButton button {
     padding: 10px 12px !important;
     white-space: normal !important;
     overflow-wrap: anywhere !important;
-    word-break: normal !important;
     text-align: center !important;
     line-height: 1.45 !important;
     font-size: 13px !important;
@@ -555,7 +618,6 @@ div[data-testid="stDialog"] .stButton button p {
     color: #24563B !important;
     white-space: normal !important;
     overflow-wrap: anywhere !important;
-    word-break: normal !important;
     text-align: center !important;
     line-height: 1.45 !important;
     margin: 0 !important;
@@ -566,12 +628,8 @@ div[data-testid="stDialog"] .stButton button:hover {
     color: #17452E !important;
 }
 
-/* Chat input */
-div[data-testid="stDialog"] div[data-baseweb="input"] {
-    border-radius: 10px;
-}
-
 /* Mobile layout */
+
 @media (max-width: 700px) {
 
     .main-heading {
@@ -587,18 +645,29 @@ div[data-testid="stDialog"] div[data-baseweb="input"] {
         bottom: 15px;
     }
 
-    div[data-testid="stDialog"] .stButton button {
-        font-size: 12px !important;
-        padding: 9px 7px !important;
+    div[class*="st-key-vehicle_logo_"] button {
+        min-height: 55px !important;
+        height: 55px !important;
+        font-size: 21px !important;
+    }
+
+    .vehicle-name {
+        font-size: 9px;
     }
 
     div[data-testid="stWidgetLabel"] p {
         font-size: 14px !important;
     }
+
+    div[data-testid="stDialog"] .stButton button {
+        font-size: 12px !important;
+        padding: 9px 7px !important;
+    }
 }
 
 </style>
 """, unsafe_allow_html=True)
+
 
 # ============================================================
 # 7. EV ASSISTANT CHAT WINDOW
@@ -614,8 +683,8 @@ def show_assistant():
         unsafe_allow_html=True
     )
 
-    # Display conversation history
     for message in st.session_state.assistant_messages:
+
         with st.chat_message(message["role"]):
             st.write(message["content"])
 
@@ -628,7 +697,6 @@ def show_assistant():
         "Why can EV range change?"
     ]
 
-    # Display questions in two columns
     for index in range(0, len(quick_questions), 2):
 
         col1, col2 = st.columns(2)
@@ -664,7 +732,6 @@ def show_assistant():
 
     st.markdown("---")
 
-    # Message input
     with st.form(
         "assistant_chat_form",
         clear_on_submit=True
@@ -697,6 +764,7 @@ def show_assistant():
     col_a, col_b = st.columns(2)
 
     with col_a:
+
         if st.button("Clear chat", use_container_width=True):
 
             st.session_state.assistant_messages = [
@@ -712,12 +780,13 @@ def show_assistant():
             st.rerun()
 
     with col_b:
+
         if st.button("Close", use_container_width=True):
             st.rerun()
 
 
 # ============================================================
-# 8. FLOATING ASSISTANT BUTTON
+# 8. FLOATING CHATBOT BUTTON
 # ============================================================
 
 with st.container(key="assistant_launcher"):
@@ -728,6 +797,7 @@ with st.container(key="assistant_launcher"):
         help="Open EV Assistant"
     ):
         show_assistant()
+
 
 # ============================================================
 # 9. MAIN PAGE HEADER
@@ -755,6 +825,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
+
 # ============================================================
 # 10. MODEL STATUS
 # ============================================================
@@ -769,8 +840,9 @@ if model_error:
     st.code(model_error)
     st.stop()
 
+
 # ============================================================
-# 11. VEHICLE SELECTION
+# 11. SMALL VEHICLE LOGO SELECTION
 # ============================================================
 
 st.markdown(
@@ -778,13 +850,68 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-vehicle_type = st.selectbox(
-    "Vehicle category",
-    list(VEHICLE_PROFILES.keys()),
-    key="vehicle_type"
+st.caption("Select a vehicle using its logo.")
+
+vehicle_names = list(VEHICLE_PROFILES.keys())
+vehicle_columns = st.columns(5)
+
+for column, vehicle_name in zip(vehicle_columns, vehicle_names):
+
+    profile_data = VEHICLE_PROFILES[vehicle_name]
+
+    is_selected = (
+        st.session_state.selected_vehicle == vehicle_name
+    )
+
+    vehicle_key = vehicle_name.lower().replace(" ", "_")
+
+    with column:
+
+        with st.container(key=f"vehicle_logo_{vehicle_key}"):
+
+            if st.button(
+                profile_data["icon"],
+                key=f"select_vehicle_{vehicle_key}",
+                use_container_width=True,
+                type="primary" if is_selected else "secondary",
+                help=vehicle_name
+            ):
+
+                st.session_state.selected_vehicle = vehicle_name
+                st.rerun()
+
+        st.markdown(
+            f'<div class="vehicle-name">{vehicle_name}</div>',
+            unsafe_allow_html=True
+        )
+
+
+# Selected vehicle profile
+
+vehicle_type = st.session_state.selected_vehicle
+profile = VEHICLE_PROFILES[vehicle_type]
+
+st.caption(
+    f"Selected: {profile['icon']} {vehicle_type}"
 )
 
-profile = VEHICLE_PROFILES[vehicle_type]
+st.markdown(
+    f"""
+    <div class="info-card">
+        <strong>{profile['icon']} {vehicle_type}</strong><br>
+        {profile['description']}<br>
+        <span style="color:#52675B;font-size:13px;">
+            Default battery: {profile['battery']} kWh
+            &nbsp; | &nbsp;
+            Motor: {profile['motor']} kW
+            &nbsp; | &nbsp;
+            Weight: {profile['weight']} kg
+        </span>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
 
 # ============================================================
 # 12. VEHICLE SPECIFICATIONS
@@ -794,6 +921,8 @@ st.markdown(
     '<div class="section-title">2. Vehicle specifications</div>',
     unsafe_allow_html=True
 )
+
+vehicle_key = vehicle_type.lower().replace(" ", "_")
 
 with st.form("ev_prediction_form"):
 
@@ -806,7 +935,8 @@ with st.form("ev_prediction_form"):
             min_value=0.1,
             max_value=500.0,
             value=float(profile["battery"]),
-            step=0.5
+            step=0.5,
+            key=f"battery_capacity_{vehicle_key}"
         )
 
         motor_power = st.number_input(
@@ -814,7 +944,8 @@ with st.form("ev_prediction_form"):
             min_value=0.1,
             max_value=1000.0,
             value=float(profile["motor"]),
-            step=1.0
+            step=1.0,
+            key=f"motor_power_{vehicle_key}"
         )
 
         vehicle_weight = st.number_input(
@@ -822,7 +953,8 @@ with st.form("ev_prediction_form"):
             min_value=1.0,
             max_value=50000.0,
             value=float(profile["weight"]),
-            step=10.0
+            step=10.0,
+            key=f"vehicle_weight_{vehicle_key}"
         )
 
         avg_speed = st.number_input(
@@ -830,7 +962,8 @@ with st.form("ev_prediction_form"):
             min_value=1.0,
             max_value=200.0,
             value=float(profile["speed"]),
-            step=1.0
+            step=1.0,
+            key=f"avg_speed_{vehicle_key}"
         )
 
     with col2:
@@ -840,7 +973,8 @@ with st.form("ev_prediction_form"):
             min_value=-20.0,
             max_value=60.0,
             value=25.0,
-            step=1.0
+            step=1.0,
+            key=f"temperature_{vehicle_key}"
         )
 
         motor_efficiency = st.number_input(
@@ -848,7 +982,8 @@ with st.form("ev_prediction_form"):
             min_value=1.0,
             max_value=100.0,
             value=90.0,
-            step=1.0
+            step=1.0,
+            key=f"efficiency_{vehicle_key}"
         )
 
         passengers = st.number_input(
@@ -856,7 +991,8 @@ with st.form("ev_prediction_form"):
             min_value=1,
             max_value=100,
             value=int(profile["passengers"]),
-            step=1
+            step=1,
+            key=f"passengers_{vehicle_key}"
         )
 
         battery_age = st.number_input(
@@ -864,7 +1000,8 @@ with st.form("ev_prediction_form"):
             min_value=0.0,
             max_value=30.0,
             value=1.0,
-            step=0.5
+            step=0.5,
+            key=f"battery_age_{vehicle_key}"
         )
 
     with col3:
@@ -873,12 +1010,14 @@ with st.form("ev_prediction_form"):
             "Remaining battery (%)",
             min_value=1,
             max_value=100,
-            value=100
+            value=100,
+            key=f"battery_percentage_{vehicle_key}"
         )
 
         ac_usage_label = st.selectbox(
             "Air conditioning",
-            ["No", "Yes"]
+            ["No", "Yes"],
+            key=f"ac_usage_{vehicle_key}"
         )
 
         terrain_label = st.selectbox(
@@ -887,7 +1026,8 @@ with st.form("ev_prediction_form"):
                 "City / Flat Roads",
                 "Hilly Roads",
                 "Mixed Roads"
-            ]
+            ],
+            key=f"terrain_{vehicle_key}"
         )
 
         traffic_label = st.selectbox(
@@ -896,7 +1036,8 @@ with st.form("ev_prediction_form"):
                 "Light Traffic",
                 "Moderate Traffic",
                 "Heavy Traffic"
-            ]
+            ],
+            key=f"traffic_{vehicle_key}"
         )
 
         driving_label = st.selectbox(
@@ -905,7 +1046,8 @@ with st.form("ev_prediction_form"):
                 "Energy-saving Driving",
                 "Normal Driving",
                 "Quick Acceleration / Sporty Driving"
-            ]
+            ],
+            key=f"driving_{vehicle_key}"
         )
 
     st.markdown("---")
@@ -914,6 +1056,7 @@ with st.form("ev_prediction_form"):
         "⚡ Predict EV Range",
         use_container_width=True
     )
+
 
 # ============================================================
 # 13. PREDICTION
@@ -1155,6 +1298,7 @@ if predict_button:
         st.error("Unable to generate the prediction.")
         st.exception(error)
 
+
 # ============================================================
 # 14. ABOUT THE PROJECT
 # ============================================================
@@ -1189,6 +1333,7 @@ with col2:
         driving conditions, and the range predictor.
     </div>
     """, unsafe_allow_html=True)
+
 
 # ============================================================
 # 15. FOOTER
