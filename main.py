@@ -1,12 +1,13 @@
+
 import streamlit as st
 import pandas as pd
 import joblib
 import matplotlib.pyplot as plt
 from pathlib import Path
 
-# ==================================================
-# PAGE CONFIGURATION
-# ==================================================
+# ============================================================
+# 1. PAGE CONFIGURATION
+# ============================================================
 
 st.set_page_config(
     page_title="EV Range Predictor | EV Assistant",
@@ -15,22 +16,42 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# ==================================================
-# LOAD MODEL AND DATASET
-# ==================================================
+BASE_DIR = Path(__file__).resolve().parent
+MODEL_PATH = BASE_DIR / "model" / "ev_range_model.pkl"
+DATASET_PATH = BASE_DIR / "dataset" / "india_ev_range_dataset.csv"
+
+FEATURES = [
+    "battery_capacity_kWh",
+    "motor_power_kW",
+    "vehicle_weight_kg",
+    "avg_driving_speed_kmh",
+    "ambient_temperature_C",
+    "motor_efficiency_pct",
+    "passengers",
+    "battery_age_years",
+    "ac_usage",
+    "terrain_type",
+    "traffic_condition",
+    "driving_style"
+]
+
+# ============================================================
+# 2. LOAD MODEL AND DATASET
+# ============================================================
 
 @st.cache_resource
 def load_model():
-    return joblib.load("model/ev_range_model.pkl")
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(
+            f"Model file not found: {MODEL_PATH}"
+        )
+    return joblib.load(MODEL_PATH)
 
 
 @st.cache_data
-def load_training_data():
-    path = Path("dataset/india_ev_range_dataset.csv")
-
-    if path.exists():
-        return pd.read_csv(path)
-
+def load_dataset():
+    if DATASET_PATH.exists():
+        return pd.read_csv(DATASET_PATH)
     return None
 
 
@@ -41,1025 +62,993 @@ except Exception as error:
     model = None
     model_error = str(error)
 
-training_data = load_training_data()
+try:
+    dataset = load_dataset()
+except Exception:
+    dataset = None
 
-# ==================================================
-# VEHICLE PROFILES
-# ==================================================
+# ============================================================
+# 3. VEHICLE PROFILES
+# ============================================================
 
-vehicle_profiles = {
+VEHICLE_PROFILES = {
     "Electric Scooter": {
-        "battery": (1, 10, 3),
-        "motor": (0.5, 15, 3),
-        "weight": (50, 250, 120),
-        "speed": (5, 80, 35),
-        "passengers": (1, 2, 1)
+        "battery": 3.5,
+        "motor": 2.5,
+        "weight": 110,
+        "speed": 35,
+        "passengers": 1
     },
-
     "Electric Motorcycle": {
-        "battery": (1, 30, 5),
-        "motor": (1, 40, 5),
-        "weight": (70, 350, 160),
-        "speed": (5, 120, 50),
-        "passengers": (1, 2, 1)
+        "battery": 5.0,
+        "motor": 5.0,
+        "weight": 150,
+        "speed": 50,
+        "passengers": 1
     },
-
     "Electric Car": {
-        "battery": (10, 200, 60),
-        "motor": (10, 500, 100),
-        "weight": (500, 5000, 1800),
-        "speed": (5, 150, 60),
-        "passengers": (1, 8, 2)
+        "battery": 40.0,
+        "motor": 100.0,
+        "weight": 1500,
+        "speed": 60,
+        "passengers": 2
     },
-
     "Electric Van": {
-        "battery": (15, 300, 100),
-        "motor": (15, 600, 150),
-        "weight": (1000, 10000, 3000),
-        "speed": (5, 130, 50),
-        "passengers": (1, 15, 5)
+        "battery": 60.0,
+        "motor": 120.0,
+        "weight": 2200,
+        "speed": 50,
+        "passengers": 3
     },
-
     "Electric Bus": {
-        "battery": (50, 600, 250),
-        "motor": (50, 1000, 300),
-        "weight": (5000, 30000, 12000),
-        "speed": (5, 100, 40),
-        "passengers": (1, 80, 30)
+        "battery": 150.0,
+        "motor": 200.0,
+        "weight": 9000,
+        "speed": 40,
+        "passengers": 30
     }
 }
 
-# ==================================================
-# EV ASSISTANT QUESTIONS AND ANSWERS
-# ==================================================
+# ============================================================
+# 4. EV ASSISTANT KNOWLEDGE BASE
+# ============================================================
 
-ev_questions = {
+EV_ANSWERS = {
+    "What is an EV?":
+        "An Electric Vehicle (EV) uses an electric motor and a "
+        "battery instead of a conventional petrol or diesel engine.",
 
-    "General EV Questions": {
+    "How does an EV work?":
+        "An EV stores electrical energy in its battery. The battery "
+        "supplies power to an electric motor, which drives the wheels.",
 
-        "What is an Electric Vehicle (EV)?":
-            "An Electric Vehicle (EV) uses an electric motor and "
-            "battery for movement instead of relying only on a "
-            "petrol or diesel engine.",
+    "How do I charge an EV?":
+        "Connect your vehicle to a compatible charging point. "
+        "Charging time depends on battery capacity, charger power, "
+        "and the vehicle's charging system.",
 
-        "How does an Electric Vehicle work?":
-            "The battery stores electrical energy and supplies "
-            "it to the electric motor. The motor converts this "
-            "energy into mechanical power to rotate the wheels.",
+    "What is EV range?":
+        "EV range is the estimated distance a vehicle can travel "
+        "using its available battery energy.",
 
-        "What are the main types of Electric Vehicles?":
-            "The three common types are Battery Electric Vehicles "
-            "(BEV), Hybrid Electric Vehicles (HEV), and Plug-in "
-            "Hybrid Electric Vehicles (PHEV).",
+    "What is regenerative braking?":
+        "Regenerative braking recovers some energy during "
+        "deceleration and sends it back to the battery.",
 
-        "What are the advantages of Electric Vehicles?":
-            "EVs produce no tailpipe emissions, have fewer moving "
-            "parts than conventional vehicles, and generally need "
-            "less routine maintenance.",
+    "What is the difference between kW and kWh?":
+        "kW measures power, while kWh measures energy. Battery "
+        "capacity is usually expressed in kWh, and motor power in kW.",
 
-        "How is an Electric Vehicle charged?":
-            "An EV is charged by connecting it to a compatible "
-            "home charger or public charging station. Charging "
-            "time depends on battery size and charger power.",
+    "Why can EV range change?":
+        "Range can change because of speed, temperature, traffic, "
+        "road conditions, vehicle weight, AC usage, and driving style.",
 
-        "What is regenerative braking?":
-            "Regenerative braking recovers some energy when the "
-            "vehicle slows down and sends it back to the battery.",
+    "Battery capacity (kWh)":
+        "Battery capacity represents the amount of energy the "
+        "battery can store. It is measured in kilowatt-hours (kWh).",
 
-        "What is the difference between kW and kWh?":
-            "kW (kilowatt) measures power, such as motor power. "
-            "kWh (kilowatt-hour) measures energy, such as battery "
-            "capacity.",
+    "Battery charge left (%)":
+        "This is the percentage of battery energy currently available. "
+        "For example, 50% means approximately half of the usable "
+        "battery charge remains.",
 
-        "What is EV range?":
-            "EV range is the estimated distance an electric vehicle "
-            "can travel using the available battery charge."
-    },
+    "Battery age (years)":
+        "Battery age can affect battery health and available energy. "
+        "Older batteries may have reduced usable capacity.",
 
-    "EV Predictor Questions": {
+    "Motor efficiency (%)":
+        "Motor efficiency indicates how effectively electrical "
+        "energy is converted into mechanical output.",
 
-        "What is battery capacity?":
-            "Battery capacity tells you how much energy your "
-            "vehicle's battery can store. It is measured in kWh. "
-            "A higher capacity can generally support a longer range.",
+    "Motor power (kW)":
+        "Motor power describes the rate at which the motor can "
+        "deliver energy. It is measured in kilowatts (kW).",
 
-        "What is battery percentage?":
-            "Battery percentage shows how much charge is left "
-            "in your battery. For example, 10% means approximately "
-            "one-tenth of the battery's charge remains.",
+    "Vehicle weight (kg)":
+        "Vehicle weight affects the energy needed to move the "
+        "vehicle. Additional load can increase energy consumption.",
 
-        "What is battery age?":
-            "Battery age is the number of years your battery has "
-            "been in use. Battery performance may change as it gets older.",
+    "Driving speed (km/h)":
+        "Average driving speed affects energy consumption. Higher "
+        "speeds can increase air resistance and reduce range.",
 
-        "What is motor efficiency?":
-            "Motor efficiency describes how effectively the motor "
-            "converts electrical energy into movement. It is "
-            "expressed as a percentage.",
+    "Outside temperature":
+        "Very hot or cold conditions can affect battery performance "
+        "and energy consumption.",
 
-        "What is motor power?":
-            "Motor power tells you how much power the electric "
-            "motor can provide. It is measured in kW.",
+    "AC or cooling":
+        "Using air conditioning consumes additional electrical "
+        "energy and may reduce the available driving range.",
 
-        "What is vehicle weight?":
-            "Vehicle weight is the approximate weight of your "
-            "electric vehicle. A heavier vehicle may require "
-            "more energy to move.",
+    "Road type":
+        "Hilly roads generally require more energy during climbs. "
+        "Flat roads may require less energy under similar conditions.",
 
-        "What is average driving speed?":
-            "Average driving speed is the usual speed at which "
-            "you travel. It is measured in km/h and can affect "
-            "energy consumption.",
+    "Traffic and driving style":
+        "Frequent acceleration, braking, and stop-and-go traffic "
+        "can affect energy consumption. Smooth driving may help "
+        "improve efficiency.",
 
-        "Why does the number of passengers matter?":
-            "More passengers increase the total weight of the "
-            "vehicle. This may increase the energy needed for travel.",
+    "How accurate is this prediction?":
+        "The result is an estimate produced by your trained machine "
+        "learning model. Actual range can differ depending on "
+        "real driving conditions.",
 
-        "Why does outside temperature matter?":
-            "Very hot or cold weather can affect battery performance "
-            "and the energy used by heating or cooling systems.",
-
-        "Does AC or cooling affect EV range?":
-            "Yes. Air conditioning and cooling use electrical energy "
-            "from the battery, which may reduce the available range.",
-
-        "How does road type affect EV range?":
-            "Hilly roads may require more energy because the vehicle "
-            "has to climb slopes. Flat roads generally require less "
-            "energy for the same journey.",
-
-        "How do traffic and driving style affect EV range?":
-            "Heavy traffic and frequent acceleration can increase "
-            "energy consumption. Smooth driving and steady speeds "
-            "may help improve efficiency."
-    }
+    "How do I use the predictor?":
+        "Choose a vehicle category, enter its specifications and "
+        "driving conditions, set the remaining battery percentage, "
+        "and select Predict EV Range."
 }
 
-# ==================================================
-# CUSTOM CSS
-# ==================================================
+
+def find_answer(question):
+    """Find a predefined EV Assistant answer."""
+
+    if question in EV_ANSWERS:
+        return EV_ANSWERS[question]
+
+    query = question.lower()
+
+    keywords = {
+        ("battery", "charge", "capacity", "kwh"):
+            "Battery capacity (kWh)",
+
+        ("range", "distance"):
+            "What is EV range?",
+
+        ("charging", "charger"):
+            "How do I charge an EV?",
+
+        ("temperature", "weather", "cold", "hot"):
+            "Outside temperature",
+
+        ("motor", "efficiency", "power"):
+            "Motor efficiency (%)",
+
+        ("speed", "fast"):
+            "Driving speed (km/h)",
+
+        ("weight", "load", "passenger"):
+            "Vehicle weight (kg)",
+
+        ("traffic", "driving", "acceleration"):
+            "Traffic and driving style",
+
+        ("hill", "road", "terrain"):
+            "Road type",
+
+        ("air conditioning", "ac", "cooling"):
+            "AC or cooling",
+
+        ("accuracy", "accurate", "reliable"):
+            "How accurate is this prediction?",
+
+        ("predictor", "use", "calculate"):
+            "How do I use the predictor?"
+    }
+
+    for words, answer_key in keywords.items():
+        if any(word in query for word in words):
+            return EV_ANSWERS[answer_key]
+
+    return (
+        "I can help with EV range, battery capacity, charging, "
+        "motor efficiency, driving conditions, and using this "
+        "predictor. Try one of the suggested questions."
+    )
+
+
+# ============================================================
+# 5. SESSION STATE
+# ============================================================
+
+if "assistant_messages" not in st.session_state:
+    st.session_state.assistant_messages = [
+        {
+            "role": "assistant",
+            "content": (
+                "Hello! I'm EV Assistant. Ask me about electric "
+                "vehicles or how to use the range predictor."
+            )
+        }
+    ]
+
+# ============================================================
+# 6. CUSTOM CSS - IMPROVED READABILITY
+# ============================================================
 
 st.markdown("""
 <style>
 
+/* Main application */
 .stApp {
-    background: #f3f7f5;
-    color: #172b24;
+    background-color: #F7FAF8 !important;
+    color: #17251E !important;
 }
 
 .block-container {
     padding-top: 2rem;
-    padding-bottom: 2rem;
-    max-width: 1450px;
+    padding-bottom: 3rem;
+    max-width: 1250px;
 }
 
-h1, h2, h3, h4, p, label {
-    color: #20352c;
-}
-
-h1 {
-    font-weight: 800 !important;
-}
-
-h2, h3 {
-    font-weight: 750 !important;
-}
-
-/* SECTION HEADINGS */
-
-.section-heading {
-    color: #075b42;
-    font-size: 23px;
-    font-weight: 800;
-    margin-top: 12px;
-    margin-bottom: 15px;
-}
-
-/* VEHICLE BANNER */
-
-.vehicle-banner {
-    background: #d1fae5;
-    border: 2px solid #10b981;
-    border-radius: 14px;
-    padding: 18px 22px;
-    margin-top: 12px;
-    margin-bottom: 12px;
-}
-
-.vehicle-banner .small-label {
-    color: #065f46;
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.vehicle-banner .vehicle-name {
-    color: #064e3b;
-    font-size: 27px;
-    font-weight: 850;
-    margin-top: 5px;
-}
-
-/* INPUTS */
-
-.stSelectbox label,
-.stNumberInput label {
-    color: #263b32 !important;
-    font-weight: 700 !important;
-    font-size: 14px !important;
-}
-
-.stNumberInput input {
-    background-color: white !important;
-    color: #172b24 !important;
-    border: 1px solid #b8c9c0 !important;
-    border-radius: 9px !important;
-    font-weight: 600 !important;
-    min-height: 42px;
-}
-
-.stSelectbox div[data-baseweb="select"] {
-    background-color: white !important;
-    border-radius: 9px !important;
-}
-
-.stSelectbox div[data-baseweb="select"] * {
-    color: #172b24 !important;
-}
-
-div[data-baseweb="popover"],
-div[data-baseweb="menu"],
-ul[role="listbox"] {
-    background-color: white !important;
-}
-
-li[role="option"] {
-    background-color: white !important;
-    color: #172b24 !important;
-}
-
-li[role="option"]:hover {
-    background-color: #d1fae5 !important;
-}
-
-/* BUTTONS */
-
-.stButton > button {
-    background: linear-gradient(110deg, #047857, #059669);
-    color: white !important;
-    border: none;
-    border-radius: 11px;
-    height: 52px;
-    font-size: 17px;
-    font-weight: 800;
-    box-shadow: 0 4px 12px rgba(4, 120, 87, 0.2);
-}
-
-.stButton > button:hover {
-    background: #065f46;
-    color: white !important;
-}
-
-/* RESULT CARDS */
-
-.result-banner {
-    background: linear-gradient(120deg, #064e3b, #059669);
-    padding: 22px;
-    border-radius: 15px;
-    margin-bottom: 15px;
-}
-
-.result-banner h3 {
-    color: white !important;
-    font-size: 16px;
-    margin: 0;
-}
-
-.result-banner .range-value {
-    color: white !important;
+/* Main heading */
+.main-heading {
     font-size: 38px;
-    font-weight: 850;
-    margin-top: 8px;
-}
-
-.result-banner p {
-    color: #d1fae5 !important;
-    margin: 0;
-}
-
-/* SUMMARY */
-
-.summary-card {
-    background: white;
-    border: 1px solid #d5e5dc;
-    border-radius: 12px;
-    padding: 18px;
-    min-height: 105px;
-    box-shadow: 0 3px 10px rgba(20, 60, 40, 0.04);
-}
-
-.summary-label {
-    color: #61756b;
-    font-size: 12px;
-    font-weight: 750;
-    text-transform: uppercase;
-}
-
-.summary-value {
-    color: #075b42;
-    font-size: 21px;
-    font-weight: 850;
-    margin-top: 9px;
-    overflow-wrap: anywhere;
-}
-
-/* MESSAGES */
-
-.disclaimer-card {
-    background-color: #e0f2fe;
-    border-left: 6px solid #0284c7;
-    border-radius: 10px;
-    padding: 18px;
-    margin-top: 18px;
-    color: #0c3b58;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.7;
-}
-
-.warning-card {
-    background-color: #fff7ed;
-    border-left: 6px solid #ea580c;
-    border-radius: 10px;
-    padding: 18px;
-    margin-top: 15px;
-    margin-bottom: 12px;
-    color: #7c2d12;
-    font-size: 15px;
-    font-weight: 650;
-    line-height: 1.7;
-}
-
-.success-card {
-    background-color: #dcfce7;
-    border-left: 6px solid #16a34a;
-    border-radius: 10px;
-    padding: 18px;
-    margin-top: 15px;
-    color: #14532d;
-    font-size: 15px;
-    font-weight: 650;
-    line-height: 1.7;
-}
-
-/* EV ASSISTANT */
-
-.assistant-brand {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 17px;
-    background: linear-gradient(135deg, #064e3b, #087f5b);
-    border-radius: 16px;
-    margin-bottom: 18px;
-    box-shadow: 0 5px 15px rgba(6, 78, 59, 0.15);
-}
-
-.assistant-logo {
-    width: 58px;
-    height: 58px;
-    min-width: 58px;
-    border-radius: 17px;
-    background: rgba(255,255,255,0.15);
-    border: 1px solid rgba(255,255,255,0.35);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 31px;
-}
-
-.assistant-name {
-    font-size: 21px;
-    font-weight: 850;
-    color: white !important;
-    letter-spacing: 0.3px;
-}
-
-.assistant-tagline {
-    font-size: 12px;
-    color: #d1fae5 !important;
-    margin-top: 4px;
-}
-
-.assistant-intro {
-    background: #ecfdf5;
-    border: 1px solid #bbf7d0;
-    border-radius: 12px;
-    padding: 13px;
-    margin-bottom: 15px;
-    color: #065f46;
-    font-size: 13px;
-    line-height: 1.6;
-}
-
-.assistant-section-title {
-    color: #064e3b;
-    font-size: 14px;
     font-weight: 800;
-    margin-top: 10px;
+    letter-spacing: -1.4px;
+    color: #153C2A !important;
+    margin-bottom: 4px;
+}
+
+.main-subtitle {
+    color: #52675B !important;
+    font-size: 15px;
+    margin-bottom: 25px;
+}
+
+/* Hero banner */
+.hero {
+    background: linear-gradient(120deg, #123D2A, #20754A);
+    border-radius: 18px;
+    padding: 27px 30px;
+    color: #FFFFFF !important;
+    margin: 12px 0 25px 0;
+}
+
+.hero-title {
+    font-size: 25px;
+    font-weight: 750;
+    margin-bottom: 6px;
+    color: #FFFFFF !important;
+}
+
+.hero-text {
+    color: #E5F5EA !important;
+    font-size: 14px;
+}
+
+/* Section titles */
+.section-title {
+    color: #173D2A !important;
+    font-size: 21px;
+    font-weight: 750;
+    margin-top: 18px;
+    margin-bottom: 13px;
+}
+
+/* ==================================================
+   IMPORTANT: HIGH CONTRAST FIELD LABELS
+   ================================================== */
+
+div[data-testid="stWidgetLabel"] {
+    opacity: 1 !important;
+    width: 100% !important;
+    overflow: visible !important;
+    margin-bottom: 7px !important;
+}
+
+div[data-testid="stWidgetLabel"] p,
+div[data-testid="stWidgetLabel"] label,
+div[data-testid="stWidgetLabel"] span {
+    color: #183D2A !important;
+    opacity: 1 !important;
+    font-size: 15px !important;
+    font-weight: 750 !important;
+    line-height: 1.65 !important;
+    text-shadow: none !important;
+    -webkit-text-fill-color: #183D2A !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+}
+
+/* Ensure widget labels remain visible */
+.stSelectbox label,
+.stNumberInput label,
+.stSlider label {
+    color: #183D2A !important;
+    opacity: 1 !important;
+}
+
+/* Input fields */
+div[data-baseweb="input"] input {
+    color: #183D2A !important;
+    background-color: #FFFFFF !important;
+    border-radius: 9px !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    -webkit-text-fill-color: #183D2A !important;
+}
+
+div[data-baseweb="select"] {
+    border-radius: 9px !important;
+    background-color: #FFFFFF !important;
+}
+
+div[data-baseweb="select"] * {
+    color: #183D2A !important;
+    -webkit-text-fill-color: #183D2A !important;
+}
+
+div[data-testid="stNumberInput"] input {
+    border-radius: 9px !important;
+}
+
+/* Slider text */
+div[data-testid="stSlider"] p {
+    color: #183D2A !important;
+    font-weight: 700 !important;
+}
+
+/* Main buttons */
+.stButton > button,
+.stFormSubmitButton > button {
+    background: #1D7549 !important;
+    color: #FFFFFF !important;
+    border: none !important;
+    border-radius: 9px !important;
+    min-height: 42px;
+    font-weight: 700 !important;
+    transition: 0.2s ease;
+}
+
+.stButton > button:hover,
+.stFormSubmitButton > button:hover {
+    background: #155B38 !important;
+    color: #FFFFFF !important;
+    border: none !important;
+}
+
+/* Result cards */
+.result-card {
+    background: #FFFFFF;
+    border: 1px solid #E3EEE7;
+    border-radius: 14px;
+    padding: 19px;
+    min-height: 112px;
+    box-shadow: 0 3px 12px rgba(20, 60, 40, 0.04);
+}
+
+.result-label {
+    color: #52675B !important;
+    font-size: 13px;
     margin-bottom: 8px;
 }
 
-.assistant-answer {
-    background: #ecfdf5;
-    border-left: 4px solid #059669;
-    border-radius: 10px;
-    padding: 13px;
-    margin-top: 5px;
-    margin-bottom: 13px;
-    color: #164e38;
-    font-size: 13px;
-    line-height: 1.7;
+.result-value {
+    color: #17633C !important;
+    font-size: 27px;
+    font-weight: 800;
 }
 
-.assistant-question {
-    background: #f1f5f9;
-    border-radius: 10px;
-    padding: 11px;
-    margin-top: 8px;
-    margin-bottom: 5px;
-    color: #263b32;
-    font-size: 13px;
+.result-unit {
+    color: #52675B !important;
+    font-size: 12px;
 }
 
-/* FLOATING ASSISTANT BUTTON */
-
-div[data-testid="stPopover"] {
-    position: fixed !important;
-    right: 25px !important;
-    bottom: 25px !important;
-    z-index: 999999 !important;
+/* Information cards */
+.info-card {
+    background: #FFFFFF;
+    border: 1px solid #E4EEE7;
+    padding: 18px;
+    border-radius: 13px;
+    margin-bottom: 12px;
+    color: #294A37 !important;
 }
 
-div[data-testid="stPopover"] > button {
-    background: linear-gradient(135deg, #064e3b, #10b981) !important;
-    color: white !important;
-    border: 3px solid white !important;
-    border-radius: 50% !important;
-    width: 65px !important;
-    height: 65px !important;
-    min-height: 65px !important;
-    font-size: 27px !important;
-    font-weight: 800 !important;
-    box-shadow: 0 5px 20px rgba(0, 70, 45, 0.35) !important;
-    padding: 0 !important;
-    transition: 0.2s ease !important;
+.info-card strong {
+    color: #183D2A !important;
 }
 
-div[data-testid="stPopover"] > button:hover {
-    background: #047857 !important;
-    transform: scale(1.08);
-}
-
-/* FOOTER */
-
+/* Footer */
 .footer {
     text-align: center;
-    color: #40594c;
-    font-size: 13px;
-    padding: 15px;
+    color: #62746A !important;
+    font-size: 12px;
+    padding: 25px 0 5px 0;
+}
+
+/* Floating assistant launcher */
+.st-key-assistant_launcher {
+    position: fixed;
+    right: 25px;
+    bottom: 24px;
+    z-index: 99999;
+    width: 64px;
+}
+
+.st-key-assistant_launcher button {
+    width: 58px;
+    height: 58px;
+    min-height: 58px;
+    border-radius: 50%;
+    background: #176B42 !important;
+    color: #FFFFFF !important;
+    border: 3px solid #FFFFFF !important;
+    box-shadow: 0 5px 22px rgba(0, 0, 0, 0.20);
+    font-size: 25px;
+    padding: 0;
+}
+
+.st-key-assistant_launcher button:hover {
+    background: #104F30 !important;
+    color: #FFFFFF !important;
+    transform: translateY(-2px);
+}
+
+/* Assistant dialog */
+div[data-testid="stDialog"] {
+    z-index: 100000;
+}
+
+div[data-testid="stDialog"] > div {
+    border-radius: 18px;
+    border: 1px solid #E2EEE6;
+    box-shadow: 0 12px 45px rgba(0, 0, 0, 0.17);
+}
+
+div[data-testid="stDialog"] h2 {
+    color: #17452E !important;
+    font-weight: 750;
+}
+
+/* Assistant status */
+.chat-caption {
+    font-size: 12px;
+    color: #52675B !important;
+    margin: 3px 0 12px 0;
+}
+
+/* Chat messages */
+div[data-testid="stChatMessage"] {
+    border-radius: 13px;
+    padding: 10px;
+    margin-bottom: 9px;
+}
+
+/* Chat message text */
+div[data-testid="stChatMessage"] p {
+    color: #243D2E !important;
+}
+
+/* Quick question buttons */
+div[data-testid="stDialog"] .stButton button {
+    background: #F1F7F3 !important;
+    color: #24563B !important;
+    border: 1px solid #DFEBE2 !important;
+    border-radius: 10px !important;
+    width: 100% !important;
+    min-height: 58px !important;
+    height: auto !important;
+    padding: 10px 12px !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    text-align: center !important;
+    line-height: 1.45 !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+}
+
+div[data-testid="stDialog"] .stButton button p {
+    color: #24563B !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    text-align: center !important;
+    line-height: 1.45 !important;
+    margin: 0 !important;
+}
+
+div[data-testid="stDialog"] .stButton button:hover {
+    background: #E1F0E6 !important;
+    color: #17452E !important;
+}
+
+/* Chat input */
+div[data-testid="stDialog"] div[data-baseweb="input"] {
+    border-radius: 10px;
+}
+
+/* Mobile layout */
+@media (max-width: 700px) {
+
+    .main-heading {
+        font-size: 29px;
+    }
+
+    .hero {
+        padding: 20px;
+    }
+
+    .st-key-assistant_launcher {
+        right: 14px;
+        bottom: 15px;
+    }
+
+    div[data-testid="stDialog"] .stButton button {
+        font-size: 12px !important;
+        padding: 9px 7px !important;
+    }
+
+    div[data-testid="stWidgetLabel"] p {
+        font-size: 14px !important;
+    }
 }
 
 </style>
 """, unsafe_allow_html=True)
 
-# ==================================================
-# FLOATING EV ASSISTANT
-# ==================================================
+# ============================================================
+# 7. EV ASSISTANT CHAT WINDOW
+# ============================================================
 
-if "ev_chat_history" not in st.session_state:
-    st.session_state.ev_chat_history = []
-
-with st.popover("🤖", help="Chat with EV Assistant"):
-
-    st.markdown("""
-    <div class="assistant-brand">
-        <div class="assistant-logo">⚡</div>
-        <div>
-            <div class="assistant-name">EV Assistant</div>
-            <div class="assistant-tagline">
-                Intelligent Electric Vehicle Guide
-            </div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.markdown("""
-    <div class="assistant-intro">
-        👋 <b>Hello! Welcome to EV Assistant.</b><br><br>
-        I can help you understand electric vehicles,
-        batteries, charging and your EV range prediction.
-        Select a question below to get started.
-    </div>
-    """, unsafe_allow_html=True)
+@st.dialog("⚡ EV Assistant", width="small")
+def show_assistant():
 
     st.markdown(
-        '<div class="assistant-section-title">CHOOSE A TOPIC</div>',
+        '<div class="chat-caption">'
+        '● Online · EV knowledge assistant'
+        '</div>',
         unsafe_allow_html=True
     )
 
-    selected_category = st.selectbox(
-        "Category",
-        list(ev_questions.keys()),
-        key="floating_ev_category"
-    )
+    # Display conversation history
+    for message in st.session_state.assistant_messages:
+        with st.chat_message(message["role"]):
+            st.write(message["content"])
 
-    selected_question = st.selectbox(
-        "Your question",
-        list(ev_questions[selected_category].keys()),
-        key="floating_ev_question"
-    )
+    st.markdown("**Quick questions**")
 
-    if st.button(
-        "✦ Ask EV Assistant",
-        width="stretch",
-        key="floating_ev_ask"
+    quick_questions = [
+        "What is EV range?",
+        "Battery capacity (kWh)",
+        "How do I charge an EV?",
+        "Why can EV range change?"
+    ]
+
+    # Display questions in two columns
+    for index in range(0, len(quick_questions), 2):
+
+        col1, col2 = st.columns(2)
+
+        for column, question_index in zip(
+            [col1, col2],
+            [index, index + 1]
+        ):
+
+            if question_index < len(quick_questions):
+
+                question = quick_questions[question_index]
+
+                with column:
+
+                    if st.button(
+                        question,
+                        key=f"quick_question_{question_index}",
+                        use_container_width=True
+                    ):
+
+                        st.session_state.assistant_messages.append({
+                            "role": "user",
+                            "content": question
+                        })
+
+                        st.session_state.assistant_messages.append({
+                            "role": "assistant",
+                            "content": find_answer(question)
+                        })
+
+                        st.rerun()
+
+    st.markdown("---")
+
+    # Message input
+    with st.form(
+        "assistant_chat_form",
+        clear_on_submit=True
     ):
 
-        answer = ev_questions[selected_category][selected_question]
-
-        st.session_state.ev_chat_history.append({
-            "question": selected_question,
-            "answer": answer
-        })
-
-    if st.session_state.ev_chat_history:
-
-        st.divider()
-
-        st.markdown(
-            '<div class="assistant-section-title">YOUR CONVERSATION</div>',
-            unsafe_allow_html=True
+        user_message = st.text_input(
+            "Your message",
+            placeholder="Ask about electric vehicles..."
         )
 
-        for chat in st.session_state.ev_chat_history[-5:]:
+        send = st.form_submit_button(
+            "Send message",
+            use_container_width=True
+        )
 
-            st.markdown(
-                f'<div class="assistant-question"><b>You</b><br>'
-                f'{chat["question"]}</div>',
-                unsafe_allow_html=True
-            )
+    if send and user_message.strip():
 
-            st.markdown(
-                f'<div class="assistant-answer"><b>⚡ EV Assistant</b><br>'
-                f'{chat["answer"]}</div>',
-                unsafe_allow_html=True
-            )
+        st.session_state.assistant_messages.append({
+            "role": "user",
+            "content": user_message.strip()
+        })
 
-        if st.button(
-            "🗑️ Clear Conversation",
-            width="stretch",
-            key="floating_ev_clear"
-        ):
-            st.session_state.ev_chat_history = []
+        st.session_state.assistant_messages.append({
+            "role": "assistant",
+            "content": find_answer(user_message.strip())
+        })
+
+        st.rerun()
+
+    col_a, col_b = st.columns(2)
+
+    with col_a:
+        if st.button("Clear chat", use_container_width=True):
+
+            st.session_state.assistant_messages = [
+                {
+                    "role": "assistant",
+                    "content": (
+                        "Chat cleared. What would you like to know "
+                        "about electric vehicles?"
+                    )
+                }
+            ]
+
             st.rerun()
 
-    else:
-        st.info("Choose a question above to start chatting.")
+    with col_b:
+        if st.button("Close", use_container_width=True):
+            st.rerun()
 
-    st.divider()
 
-    st.caption(
-        "EV Assistant currently uses predefined questions "
-        "and answers. It does not generate answers to arbitrary questions."
-    )
+# ============================================================
+# 8. FLOATING ASSISTANT BUTTON
+# ============================================================
 
-# ==================================================
-# MODEL ERROR CHECK
-# ==================================================
+with st.container(key="assistant_launcher"):
 
-if model_error:
-    st.error(f"Unable to load prediction model: {model_error}")
-    st.stop()
+    if st.button(
+        "⚡",
+        key="open_assistant",
+        help="Open EV Assistant"
+    ):
+        show_assistant()
 
-# ==================================================
-# VEHICLE SELECTION
-# ==================================================
+# ============================================================
+# 9. MAIN PAGE HEADER
+# ============================================================
 
 st.markdown(
-    '<div class="section-heading">🚗 1. Choose Your Vehicle</div>',
+    '<div class="main-heading">EV Range Predictor</div>',
+    unsafe_allow_html=True
+)
+
+st.markdown(
+    '<div class="main-subtitle">'
+    'Estimate electric vehicle range using machine learning'
+    '</div>',
+    unsafe_allow_html=True
+)
+
+st.markdown("""
+<div class="hero">
+    <div class="hero-title">🔋 Understand your EV range.</div>
+    <div class="hero-text">
+        Enter your vehicle specifications and driving conditions
+        to estimate your electric vehicle's driving range.
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+# ============================================================
+# 10. MODEL STATUS
+# ============================================================
+
+if model_error:
+
+    st.error(
+        "The prediction model could not be loaded. "
+        "Check that model/ev_range_model.pkl exists."
+    )
+
+    st.code(model_error)
+    st.stop()
+
+# ============================================================
+# 11. VEHICLE SELECTION
+# ============================================================
+
+st.markdown(
+    '<div class="section-title">1. Select your vehicle</div>',
     unsafe_allow_html=True
 )
 
 vehicle_type = st.selectbox(
-    "Which electric vehicle do you use?",
-    list(vehicle_profiles.keys()),
-    key="vehicle_category"
+    "Vehicle category",
+    list(VEHICLE_PROFILES.keys()),
+    key="vehicle_type"
 )
 
-profile = vehicle_profiles[vehicle_type]
+profile = VEHICLE_PROFILES[vehicle_type]
 
-st.markdown(f"""
-<div class="vehicle-banner">
-    <div class="small-label">YOUR SELECTED VEHICLE</div>
-    <div class="vehicle-name">{vehicle_type}</div>
-</div>
-""", unsafe_allow_html=True)
-
-st.caption(
-    "Suggested values are provided for your selected vehicle. "
-    "You can change them according to your vehicle."
-)
-
-st.divider()
-
-# ==================================================
-# BATTERY AND VEHICLE DETAILS
-# ==================================================
+# ============================================================
+# 12. VEHICLE SPECIFICATIONS
+# ============================================================
 
 st.markdown(
-    '<div class="section-heading">🔋 2. Your Vehicle Details</div>',
+    '<div class="section-title">2. Vehicle specifications</div>',
     unsafe_allow_html=True
 )
 
-col1, col2, col3 = st.columns(3, gap="large")
+with st.form("ev_prediction_form"):
 
-with col1:
+    col1, col2, col3 = st.columns(3)
 
-    with st.container(border=True):
-
-        st.markdown("**🔋 Battery Details**")
+    with col1:
 
         battery_capacity = st.number_input(
-            "What is your battery capacity? (kWh)",
-            min_value=float(profile["battery"][0]),
-            max_value=float(profile["battery"][1]),
-            value=float(profile["battery"][2]),
-            step=0.5,
-            key=f"{vehicle_type}_battery",
-            help=(
-                "Enter the energy your vehicle's battery can store. "
-                "You can find this information in your vehicle specifications."
-            )
+            "Battery capacity (kWh)",
+            min_value=0.1,
+            max_value=500.0,
+            value=float(profile["battery"]),
+            step=0.5
         )
-
-        battery_percentage = st.number_input(
-            "How much battery charge is left? (%)",
-            min_value=1.0,
-            max_value=100.0,
-            value=100.0,
-            step=1.0,
-            help="For example, enter 10 if your battery is at 10%."
-        )
-
-        battery_age = st.number_input(
-            "How old is your battery? (Years)",
-            min_value=0.0,
-            max_value=20.0,
-            value=1.0,
-            step=0.5,
-            help="Enter the approximate age of your vehicle's battery."
-        )
-
-        motor_efficiency = st.number_input(
-            "How efficient is your motor? (%)",
-            min_value=50.0,
-            max_value=100.0,
-            value=90.0,
-            step=1.0,
-            help="If you do not know this value, you can keep the suggested value."
-        )
-
-with col2:
-
-    with st.container(border=True):
-
-        st.markdown("**🚘 Vehicle & Travel Details**")
 
         motor_power = st.number_input(
-            "What is your vehicle's motor power? (kW)",
-            min_value=float(profile["motor"][0]),
-            max_value=float(profile["motor"][1]),
-            value=float(profile["motor"][2]),
-            step=0.5,
-            key=f"{vehicle_type}_motor",
-            help="You can find this in your vehicle's specifications. Keep the suggested value if unsure."
+            "Motor power (kW)",
+            min_value=0.1,
+            max_value=1000.0,
+            value=float(profile["motor"]),
+            step=1.0
         )
 
         vehicle_weight = st.number_input(
-            "What is your vehicle's weight? (kg)",
+            "Vehicle weight (kg)",
             min_value=1.0,
-            max_value=100000.0,
-            value=float(profile["weight"][2]),
-            step=10.0,
-            key=f"{vehicle_type}_weight",
-            help="Enter the approximate weight of your vehicle."
+            max_value=50000.0,
+            value=float(profile["weight"]),
+            step=10.0
         )
 
         avg_speed = st.number_input(
-            "What speed do you usually drive at? (km/h)",
-            min_value=float(profile["speed"][0]),
-            max_value=float(profile["speed"][1]),
-            value=float(profile["speed"][2]),
-            step=1.0,
-            key=f"{vehicle_type}_speed",
-            help="Enter your usual average driving speed."
+            "Average driving speed (km/h)",
+            min_value=1.0,
+            max_value=200.0,
+            value=float(profile["speed"]),
+            step=1.0
         )
 
-        passengers = st.number_input(
-            "How many people are travelling in your vehicle?",
-            min_value=int(profile["passengers"][0]),
-            max_value=int(profile["passengers"][1]),
-            value=int(profile["passengers"][2]),
-            step=1,
-            key=f"{vehicle_type}_passengers"
-        )
+    with col2:
 
-with col3:
-
-    with st.container(border=True):
-
-        st.markdown("**🌍 Road & Weather Details**")
-
-        temperature = st.number_input(
-            "What is the outside temperature? (°C)",
-            min_value=-10.0,
-            max_value=55.0,
+        ambient_temperature = st.number_input(
+            "Ambient temperature (°C)",
+            min_value=-20.0,
+            max_value=60.0,
             value=25.0,
             step=1.0
         )
 
-        ac_usage = st.selectbox(
-            "Do you use AC or cooling?",
-            ["No", "Yes"],
-            help="Choose Yes if you use air conditioning or cooling while travelling."
+        motor_efficiency = st.number_input(
+            "Motor efficiency (%)",
+            min_value=1.0,
+            max_value=100.0,
+            value=90.0,
+            step=1.0
         )
 
-        terrain_choice = st.selectbox(
-            "What type of roads do you usually travel on?",
-            ["City / Flat Roads", "Hilly Roads", "Mixed Roads"]
+        passengers = st.number_input(
+            "Number of passengers",
+            min_value=1,
+            max_value=100,
+            value=int(profile["passengers"]),
+            step=1
         )
 
-        traffic_choice = st.selectbox(
-            "How busy is the traffic usually?",
-            ["Light Traffic", "Moderate Traffic", "Heavy Traffic"]
+        battery_age = st.number_input(
+            "Battery age (years)",
+            min_value=0.0,
+            max_value=30.0,
+            value=1.0,
+            step=0.5
         )
 
-        driving_choice = st.selectbox(
-            "How do you usually drive?",
+    with col3:
+
+        battery_percentage = st.slider(
+            "Remaining battery (%)",
+            min_value=1,
+            max_value=100,
+            value=100
+        )
+
+        ac_usage_label = st.selectbox(
+            "Air conditioning",
+            ["No", "Yes"]
+        )
+
+        terrain_label = st.selectbox(
+            "Terrain type",
+            [
+                "City / Flat Roads",
+                "Hilly Roads",
+                "Mixed Roads"
+            ]
+        )
+
+        traffic_label = st.selectbox(
+            "Traffic condition",
+            [
+                "Light Traffic",
+                "Moderate Traffic",
+                "Heavy Traffic"
+            ]
+        )
+
+        driving_label = st.selectbox(
+            "Driving style",
             [
                 "Energy-saving Driving",
                 "Normal Driving",
                 "Quick Acceleration / Sporty Driving"
-            ],
-            help="Choose the option that best describes your usual driving behaviour."
+            ]
         )
 
-# ==================================================
-# CONVERT SIMPLE CHOICES TO MODEL VALUES
-# ==================================================
+    st.markdown("---")
 
-ac_usage_value = 1 if ac_usage == "Yes" else 0
+    predict_button = st.form_submit_button(
+        "⚡ Predict EV Range",
+        use_container_width=True
+    )
 
-terrain_mapping = {
-    "City / Flat Roads": 0,
-    "Hilly Roads": 1,
-    "Mixed Roads": 2
-}
+# ============================================================
+# 13. PREDICTION
+# ============================================================
 
-traffic_mapping = {
-    "Light Traffic": 0,
-    "Moderate Traffic": 1,
-    "Heavy Traffic": 2
-}
+if predict_button:
 
-driving_mapping = {
-    "Energy-saving Driving": 0,
-    "Normal Driving": 1,
-    "Quick Acceleration / Sporty Driving": 2
-}
-
-terrain = terrain_mapping[terrain_choice]
-traffic = traffic_mapping[traffic_choice]
-driving_style = driving_mapping[driving_choice]
-
-st.divider()
-
-# ==================================================
-# TRAINING RANGE VALIDATION
-# ==================================================
-
-def check_training_ranges(input_data):
-
-    if training_data is None:
-        return [
-            "Training dataset not found. "
-            "Input range checking is unavailable."
-        ]
-
-    warnings = []
-
-    friendly_names = {
-        "battery_capacity_kWh": "Battery capacity",
-        "motor_power_kW": "Motor power",
-        "vehicle_weight_kg": "Vehicle weight",
-        "avg_driving_speed_kmh": "Average driving speed",
-        "ambient_temperature_C": "Outside temperature",
-        "motor_efficiency_pct": "Motor efficiency",
-        "passengers": "Number of people travelling",
-        "battery_age_years": "Battery age",
-        "ac_usage": "AC or cooling usage",
-        "terrain_type": "Road type",
-        "traffic_condition": "Traffic condition",
-        "driving_style": "Driving style"
+    ac_mapping = {
+        "No": 0,
+        "Yes": 1
     }
 
-    for column in input_data.columns:
+    terrain_mapping = {
+        "City / Flat Roads": 0,
+        "Hilly Roads": 1,
+        "Mixed Roads": 2
+    }
 
-        if column not in training_data.columns:
-            continue
+    traffic_mapping = {
+        "Light Traffic": 0,
+        "Moderate Traffic": 1,
+        "Heavy Traffic": 2
+    }
 
-        values = pd.to_numeric(
-            training_data[column],
-            errors="coerce"
-        ).dropna()
+    driving_mapping = {
+        "Energy-saving Driving": 0,
+        "Normal Driving": 1,
+        "Quick Acceleration / Sporty Driving": 2
+    }
 
-        if values.empty:
-            continue
-
-        minimum = values.min()
-        maximum = values.max()
-
-        entered_value = input_data.iloc[0][column]
-
-        if entered_value < minimum or entered_value > maximum:
-
-            warnings.append(
-                f"{friendly_names.get(column, column)}: "
-                f"your entered value ({entered_value}) is outside "
-                f"the range used in the training data "
-                f"({minimum} to {maximum})."
-            )
-
-    return warnings
-
-# ==================================================
-# PREDICTION BUTTON
-# ==================================================
-
-st.markdown(
-    '<div class="section-heading">📊 3. Calculate Your EV Range</div>',
-    unsafe_allow_html=True
-)
-
-st.caption(
-    "Check your details above and press the button "
-    "to estimate how far your EV can travel."
-)
-
-predict_clicked = st.button(
-    "🔍 Calculate My EV Range",
-    type="primary",
-    width="stretch"
-)
-
-# ==================================================
-# PREDICTION
-# ==================================================
-
-if predict_clicked:
-
-    input_data = pd.DataFrame([{
-
+    input_values = {
         "battery_capacity_kWh": battery_capacity,
         "motor_power_kW": motor_power,
         "vehicle_weight_kg": vehicle_weight,
         "avg_driving_speed_kmh": avg_speed,
-        "ambient_temperature_C": temperature,
+        "ambient_temperature_C": ambient_temperature,
         "motor_efficiency_pct": motor_efficiency,
         "passengers": passengers,
         "battery_age_years": battery_age,
-        "ac_usage": ac_usage_value,
-        "terrain_type": terrain,
-        "traffic_condition": traffic,
-        "driving_style": driving_style
+        "ac_usage": ac_mapping[ac_usage_label],
+        "terrain_type": terrain_mapping[terrain_label],
+        "traffic_condition": traffic_mapping[traffic_label],
+        "driving_style": driving_mapping[driving_label]
+    }
 
-    }])
+    input_data = pd.DataFrame(
+        [[input_values[column] for column in FEATURES]],
+        columns=FEATURES
+    )
 
     try:
 
-        with st.spinner("Calculating your estimated driving range..."):
+        full_range = float(model.predict(input_data)[0])
 
-            warnings = check_training_ranges(input_data)
+        if pd.isna(full_range) or full_range <= 0:
 
-            full_range = float(model.predict(input_data)[0])
+            st.error(
+                "The model returned an invalid range prediction. "
+                "Please check the entered values."
+            )
 
-            if not pd.notna(full_range) or full_range <= 0:
-                st.error("The model could not produce a valid range estimate.")
-                st.stop()
+        else:
 
             remaining_range = (
                 full_range * battery_percentage / 100
             )
 
-        # ==========================================
-        # PREDICTION RESULTS
-        # ==========================================
+            st.markdown("---")
 
-        st.divider()
+            st.markdown(
+                '<div class="section-title">'
+                '3. Your EV range prediction'
+                '</div>',
+                unsafe_allow_html=True
+            )
 
-        st.markdown(
-            '<div class="section-heading">📊 Your Estimated Range</div>',
-            unsafe_allow_html=True
-        )
+            col1, col2, col3 = st.columns(3)
 
-        result1, result2 = st.columns(2, gap="large")
+            with col1:
 
-        with result1:
+                st.markdown(f"""
+                <div class="result-card">
+                    <div class="result-label">
+                        Estimated full range
+                    </div>
+                    <div class="result-value">
+                        {full_range:.1f}
+                    </div>
+                    <div class="result-unit">
+                        kilometres
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
 
-            st.markdown(f"""
-            <div class="result-banner">
-                <h3>🔋 Estimated Range with Full Battery</h3>
-                <div class="range-value">{full_range:.2f} km</div>
-                <p>Estimated distance with 100% battery charge</p>
-            </div>
-            """, unsafe_allow_html=True)
+            with col2:
 
-        with result2:
+                st.markdown(f"""
+                <div class="result-card">
+                    <div class="result-label">
+                        Available battery
+                    </div>
+                    <div class="result-value">
+                        {battery_percentage}%
+                    </div>
+                    <div class="result-unit">
+                        remaining charge
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
 
-            st.markdown(f"""
-            <div class="result-banner">
-                <h3>🚗 Estimated Remaining Range</h3>
-                <div class="range-value">{remaining_range:.2f} km</div>
-                <p>Estimated distance with {battery_percentage:.0f}% battery charge</p>
-            </div>
-            """, unsafe_allow_html=True)
+            with col3:
 
-        # ==========================================
-        # SIMPLE EXPLANATION
-        # ==========================================
+                st.markdown(f"""
+                <div class="result-card">
+                    <div class="result-label">
+                        Estimated remaining range
+                    </div>
+                    <div class="result-value">
+                        {remaining_range:.1f}
+                    </div>
+                    <div class="result-unit">
+                        kilometres
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
 
-        st.markdown(f"""
-        <div class="success-card">
-            Based on the details you entered, your vehicle may
-            travel approximately <b>{remaining_range:.2f} km</b>
-            with its current battery charge.
-        </div>
-        """, unsafe_allow_html=True)
+            # RANGE CHART
 
-        # ==========================================
-        # VEHICLE SUMMARY
-        # ==========================================
+            st.markdown("### Range comparison")
 
-        st.markdown(
-            '<div class="section-heading">🚘 Your Vehicle Summary</div>',
-            unsafe_allow_html=True
-        )
-
-        summary1, summary2, summary3 = st.columns(3, gap="large")
-
-        with summary1:
-
-            st.markdown(f"""
-            <div class="summary-card">
-                <div class="summary-label">Your Vehicle</div>
-                <div class="summary-value">{vehicle_type}</div>
-            </div>
-            """, unsafe_allow_html=True)
-
-        with summary2:
-
-            st.markdown(f"""
-            <div class="summary-card">
-                <div class="summary-label">Battery Capacity</div>
-                <div class="summary-value">{battery_capacity:.1f} kWh</div>
-            </div>
-            """, unsafe_allow_html=True)
-
-        with summary3:
-
-            st.markdown(f"""
-            <div class="summary-card">
-                <div class="summary-label">Current Battery Charge</div>
-                <div class="summary-value">{battery_percentage:.0f}%</div>
-            </div>
-            """, unsafe_allow_html=True)
-
-        # ==========================================
-        # RANGE COMPARISON
-        # ==========================================
-
-        st.markdown(
-            '<div class="section-heading">📈 Compare Your Range</div>',
-            unsafe_allow_html=True
-        )
-
-        with st.container(border=True):
-
-            fig, ax = plt.subplots(figsize=(10, 4))
+            fig, ax = plt.subplots(figsize=(9, 3.2))
 
             labels = [
-                "Full Battery Range",
-                f"Current Battery Range ({battery_percentage:.0f}%)"
+                "Full battery range",
+                "Current battery range"
             ]
 
             values = [
@@ -1070,138 +1059,144 @@ if predict_clicked:
             bars = ax.barh(
                 labels,
                 values,
-                height=0.48,
-                color=["#087f5b", "#34b389"],
-                edgecolor="white"
+                height=0.48
             )
 
-            ax.set_xlabel(
-                "Estimated Distance (km)",
-                fontsize=11,
-                fontweight="bold",
-                labelpad=12
-            )
-
-            ax.set_title(
-                "Your Estimated Driving Range",
-                fontsize=15,
-                fontweight="bold",
-                pad=18
-            )
-
-            ax.set_xlim(0, max(full_range * 1.25, 1))
+            ax.set_xlabel("Estimated range (km)")
+            ax.set_xlim(0, max(full_range * 1.15, 1))
 
             ax.spines["top"].set_visible(False)
             ax.spines["right"].set_visible(False)
-            ax.spines["left"].set_visible(False)
 
-            ax.grid(
-                axis="x",
-                linestyle="--",
-                alpha=0.25
-            )
-
+            ax.grid(axis="x", alpha=0.2)
             ax.set_axisbelow(True)
 
-            ax.tick_params(
-                axis="both",
-                labelsize=10,
-                length=0,
-                pad=10
-            )
-
-            for bar in bars:
-
-                width = bar.get_width()
+            for bar, value in zip(bars, values):
 
                 ax.text(
-                    width + max(full_range * 0.015, 0.1),
+                    value + full_range * 0.015,
                     bar.get_y() + bar.get_height() / 2,
-                    f"{width:.2f} km",
+                    f"{value:.1f} km",
                     va="center",
-                    fontsize=11,
-                    fontweight="bold",
-                    color="#075b42"
+                    fontsize=10
                 )
 
-            fig.patch.set_facecolor("white")
-            ax.set_facecolor("white")
-
-            fig.tight_layout()
-
-            st.pyplot(fig, width="stretch")
-
+            plt.tight_layout()
+            st.pyplot(fig)
             plt.close(fig)
 
-        # ==========================================
-        # INPUT CHECK
-        # ==========================================
+            # TRAINING DATA RANGE CHECK
 
-        st.markdown(
-            '<div class="section-heading">🔎 Input Check</div>',
-            unsafe_allow_html=True
-        )
+            st.markdown("### Input data check")
 
-        if warnings:
+            if dataset is not None:
+
+                warnings = []
+
+                for column in FEATURES:
+
+                    if column in dataset.columns:
+
+                        minimum = dataset[column].min()
+                        maximum = dataset[column].max()
+                        entered = input_values[column]
+
+                        if (
+                            pd.notna(minimum)
+                            and pd.notna(maximum)
+                        ):
+
+                            if entered < minimum or entered > maximum:
+
+                                warnings.append(
+                                    f"{column}: entered value "
+                                    f"{entered} is outside the dataset "
+                                    f"range ({minimum} to {maximum})."
+                                )
+
+                if warnings:
+
+                    st.warning(
+                        "Some inputs are outside the training dataset "
+                        "ranges. The prediction may be less reliable."
+                    )
+
+                    for warning in warnings:
+                        st.write(f"- {warning}")
+
+                else:
+
+                    st.success(
+                        "All checked inputs are within the available "
+                        "training dataset ranges."
+                    )
+
+            else:
+
+                st.info(
+                    "Training dataset is unavailable. "
+                    "Input range checking could not be performed."
+                )
+
+            # DISCLAIMER
 
             st.markdown("""
-            <div class="warning-card">
-                ⚠️ Some of your entered details are outside
-                the ranges found in the training data.
-                Please treat this estimate with extra caution.
+            <div class="info-card">
+                <strong>Note about this prediction</strong><br><br>
+                This is a machine-learning estimate, not a guaranteed
+                real-world driving distance. Actual range depends on
+                vehicle condition, battery health, road conditions,
+                weather, traffic, and driving behaviour.
             </div>
             """, unsafe_allow_html=True)
-
-            with st.expander("See which details need attention"):
-
-                for warning in warnings:
-                    st.write("• " + warning)
-
-        else:
-
-            st.markdown("""
-            <div class="success-card">
-                ✓ Your entered details are within the ranges
-                found in the training data. This does not
-                guarantee that the prediction will be accurate.
-            </div>
-            """, unsafe_allow_html=True)
-
-        # ==========================================
-        # DISCLAIMER
-        # ==========================================
-
-        st.markdown("""
-        <div class="disclaimer-card">
-            ℹ️ <b>Important Information</b><br><br>
-            This result is an estimate, not a guaranteed driving distance.
-            The remaining range is calculated using your battery
-            percentage and the full-battery range predicted by the model.
-            Actual distance may change depending on traffic, road type,
-            weather, battery condition and driving behaviour.
-        </div>
-        """, unsafe_allow_html=True)
-
-        st.caption(
-            "This research model has not been independently validated "
-            "for every vehicle category."
-        )
 
     except Exception as error:
 
-        st.error(f"Prediction error: {error}")
+        st.error("Unable to generate the prediction.")
+        st.exception(error)
 
-# ==================================================
-# FOOTER
-# ==================================================
+# ============================================================
+# 14. ABOUT THE PROJECT
+# ============================================================
 
-st.divider()
+st.markdown("---")
+
+st.markdown(
+    '<div class="section-title">About this project</div>',
+    unsafe_allow_html=True
+)
+
+col1, col2 = st.columns(2)
+
+with col1:
+
+    st.markdown("""
+    <div class="info-card">
+        <strong>🔋 EV Range Prediction</strong><br><br>
+        This application uses a trained machine-learning model
+        to estimate electric vehicle driving range based on
+        vehicle specifications and driving conditions.
+    </div>
+    """, unsafe_allow_html=True)
+
+with col2:
+
+    st.markdown("""
+    <div class="info-card">
+        <strong>⚡ EV Assistant</strong><br><br>
+        The built-in assistant provides predefined answers
+        about electric vehicles, battery capacity, charging,
+        driving conditions, and the range predictor.
+    </div>
+    """, unsafe_allow_html=True)
+
+# ============================================================
+# 15. FOOTER
+# ============================================================
 
 st.markdown("""
 <div class="footer">
-    🔋 EV Range Predictor |
-    🤖 EV Assistant |
-    Machine Learning Project |
-    Python • Pandas • Scikit-learn • Streamlit
+    EV Range Predictor · Machine Learning Project<br>
+    Estimates are for educational and informational purposes.
 </div>
 """, unsafe_allow_html=True)
