@@ -1296,26 +1296,58 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-st.markdown("""
-<div class="dashboard-overview-title">DASHBOARD OVERVIEW</div>
-<div class="dashboard-overview">
-    <div class="dashboard-overview-card">
-        <div class="dashboard-overview-icon">🚘</div>
-        <div class="dashboard-overview-value">05</div>
-        <div class="dashboard-overview-label">Vehicle categories</div>
-    </div>
-    <div class="dashboard-overview-card">
-        <div class="dashboard-overview-icon">⚙️</div>
-        <div class="dashboard-overview-value">12</div>
-        <div class="dashboard-overview-label">Driving & vehicle inputs</div>
-    </div>
-    <div class="dashboard-overview-card">
-        <div class="dashboard-overview-icon">📊</div>
-        <div class="dashboard-overview-value">AI / ML</div>
-        <div class="dashboard-overview-label">Range estimation model</div>
-    </div>
-</div>
-""", unsafe_allow_html=True)
+def _dashboard_html():
+    """Dashboard overview cards; the last card is live (session predictions)."""
+    _history = st.session_state.get("prediction_history", [])
+    _count = len(_history)
+    if _count:
+        try:
+            _latest = f'{float(_history[0]["Available range (km)"]):.0f} km'
+        except Exception:
+            _latest = "\u2014"
+        _live_label = f"Latest range \u00b7 {_count} prediction{'s' if _count != 1 else ''} this session"
+    else:
+        _latest = "\u2014"
+        _live_label = "Latest range \u00b7 press Predict to start"
+    return (
+        '<style>'
+        '.dashboard-overview{grid-template-columns:repeat(4,minmax(0,1fr)) !important;}'
+        '.dashboard-overview-card-live{background:linear-gradient(135deg,#0F2E23 0%,#176B42 60%,#25A36A 100%) !important;border-color:#176B42 !important;}'
+        '.dashboard-overview-card-live .dashboard-overview-value{color:#FFFFFF !important;}'
+        '.dashboard-overview-card-live .dashboard-overview-label{color:#D7F0E1 !important;}'
+        '.dashboard-overview-card-live .dashboard-overview-icon{background:rgba(255,255,255,.16) !important;}'
+        '@media (max-width:1000px){.dashboard-overview{grid-template-columns:repeat(2,minmax(0,1fr)) !important;}}'
+        '@media (max-width:700px){.dashboard-overview{grid-template-columns:1fr !important;}}'
+        '</style>'
+        '<div class="dashboard-overview-title">DASHBOARD OVERVIEW</div>'
+        '<div class="dashboard-overview">'
+        '<div class="dashboard-overview-card">'
+        '<div class="dashboard-overview-icon">🚘</div>'
+        '<div class="dashboard-overview-value">05</div>'
+        '<div class="dashboard-overview-label">Vehicle categories</div>'
+        '</div>'
+        '<div class="dashboard-overview-card">'
+        '<div class="dashboard-overview-icon">⚙️</div>'
+        '<div class="dashboard-overview-value">12</div>'
+        '<div class="dashboard-overview-label">Driving & vehicle inputs</div>'
+        '</div>'
+        '<div class="dashboard-overview-card">'
+        '<div class="dashboard-overview-icon">📊</div>'
+        '<div class="dashboard-overview-value">AI / ML</div>'
+        '<div class="dashboard-overview-label">Range estimation model</div>'
+        '</div>'
+        '<div class="dashboard-overview-card dashboard-overview-card-live">'
+        '<div class="dashboard-overview-icon">⚡</div>'
+        f'<div class="dashboard-overview-value">{_latest}</div>'
+        f'<div class="dashboard-overview-label">{_live_label}</div>'
+        '</div>'
+        '</div>'
+    )
+
+
+# Placeholder so the live card can be refreshed at the end of the run
+dashboard_slot = st.empty()
+dashboard_slot.markdown(_dashboard_html(), unsafe_allow_html=True)
 
 # ============================================================
 # 10. MODEL STATUS
@@ -1775,6 +1807,93 @@ if predict_button:
                     "not a measured battery-health score."
                 )
 
+            # TRIP SNAPSHOT (added): hero card + metric tiles
+            # Values are derived only from the existing inputs and the
+            # existing model result; the model itself is not changed.
+            _snap_pct = max(0, min(100, int(battery_percentage)))
+            _snap_usable_kwh = battery_capacity * _snap_pct / 100
+            _snap_wh_km = (
+                battery_capacity * 1000 / full_range if full_range > 0 else 0
+            )
+            _snap_hours = (
+                remaining_range / avg_speed if avg_speed > 0 else 0
+            )
+            _snap_h = int(_snap_hours)
+            _snap_m = int(round((_snap_hours - _snap_h) * 60))
+            if _snap_m == 60:
+                _snap_h, _snap_m = _snap_h + 1, 0
+
+            st.markdown(
+                """
+<style>
+.snap-hero{background:radial-gradient(circle at 90% 10%,rgba(255,255,255,.16),transparent 40%),linear-gradient(115deg,#0F2E23 0%,#176B42 58%,#25A36A 100%);border-radius:20px;padding:24px 28px;color:#fff;box-shadow:0 14px 34px rgba(19,83,52,.20);margin:6px 0 14px 0;animation:snapfade .6s ease both;}
+.snap-hero-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+.snap-hero-label{font-size:12.5px;letter-spacing:1.6px;text-transform:uppercase;opacity:.85;font-weight:650;}
+.snap-hero-value{font-size:54px;font-weight:850;line-height:1.05;letter-spacing:-1.5px;color:#fff !important;}
+.snap-hero-unit{font-size:18px;font-weight:600;opacity:.9;margin-left:6px;}
+.snap-hero-note{font-size:13.5px;opacity:.9;max-width:300px;text-align:right;}
+.snap-battery{display:flex;align-items:center;gap:10px;margin-top:16px;}
+.snap-battery-shell{flex:1;height:18px;border:2px solid rgba(255,255,255,.85);border-radius:8px;padding:2px;}
+.snap-battery-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,#B8F2D2,#FFFFFF);}
+.snap-battery-cap{width:6px;height:10px;background:rgba(255,255,255,.85);border-radius:0 3px 3px 0;margin-left:-8px;}
+.snap-battery-pct{font-weight:750;font-size:14px;min-width:42px;text-align:right;}
+.snap-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:10px;}
+.snap-tile{background:#FFFFFF;border:1px solid #DCEAE1;border-left:4px solid #25A36A;border-radius:16px;padding:16px 18px;box-shadow:0 7px 20px rgba(19,67,43,.06);animation:snapfade .6s ease both;transition:transform .18s ease;}
+.snap-tile:hover{transform:translateY(-2px);}
+.snap-tile-icon{font-size:20px;margin-bottom:6px;}
+.snap-tile-value{font-size:26px;font-weight:800;color:#173D2A !important;line-height:1.1;}
+.snap-tile-label{font-size:12.5px;color:#4A6657 !important;margin-top:4px;}
+@keyframes snapfade{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+@media (max-width:700px){.snap-hero{padding:18px 18px;}.snap-hero-value{font-size:40px;}.snap-hero-note{text-align:left;}.snap-tiles{grid-template-columns:1fr;}}
+</style>
+""",
+                unsafe_allow_html=True
+            )
+
+            st.markdown(
+                '<div class="snap-hero">'
+                '<div class="snap-hero-top">'
+                '<div>'
+                '<div class="snap-hero-label">Your range right now</div>'
+                f'<div class="snap-hero-value">{remaining_range:.0f}'
+                '<span class="snap-hero-unit">km</span></div>'
+                '</div>'
+                '<div class="snap-hero-note">'
+                f'Out of about {full_range:.0f} km on a full battery'
+                '</div>'
+                '</div>'
+                '<div class="snap-battery">'
+                '<div class="snap-battery-shell">'
+                f'<div class="snap-battery-fill" style="width:{_snap_pct}%;"></div>'
+                '</div>'
+                '<div class="snap-battery-cap"></div>'
+                f'<div class="snap-battery-pct">{_snap_pct}%</div>'
+                '</div>'
+                '</div>',
+                unsafe_allow_html=True
+            )
+
+            st.markdown(
+                '<div class="snap-tiles">'
+                '<div class="snap-tile">'
+                '<div class="snap-tile-icon">⚡</div>'
+                f'<div class="snap-tile-value">{_snap_wh_km:.0f} Wh/km</div>'
+                '<div class="snap-tile-label">Energy per kilometre (full battery)</div>'
+                '</div>'
+                '<div class="snap-tile">'
+                '<div class="snap-tile-icon">⏱️</div>'
+                f'<div class="snap-tile-value">{_snap_h}h {_snap_m:02d}m</div>'
+                f'<div class="snap-tile-label">Driving time at {avg_speed:.0f} km/h</div>'
+                '</div>'
+                '<div class="snap-tile">'
+                '<div class="snap-tile-icon">🔋</div>'
+                f'<div class="snap-tile-value">{_snap_usable_kwh:.2f} kWh</div>'
+                '<div class="snap-tile-label">Energy currently in the battery</div>'
+                '</div>'
+                '</div>',
+                unsafe_allow_html=True
+            )
+
             # RANGE CHART
 
             st.markdown("### Range comparison")
@@ -1924,6 +2043,283 @@ if predict_button:
 
 if st.session_state.get("last_prediction"):
     saved = st.session_state.last_prediction
+    st.markdown("---")
+
+    # ========================================================
+    # TRIP CHECKER + CHARGING PLANNER (added)
+    # Uses only the saved prediction; the model is not changed.
+    # ========================================================
+    st.markdown(
+        """
+<style>
+.plan-status{border-radius:16px;padding:16px 18px;margin:6px 0 10px 0;border:1px solid;animation:planfade .5s ease both;}
+.plan-ok{background:#EAF6EF;border-color:#BFE0CE;border-left:5px solid #25A36A;}
+.plan-warn{background:#FFF6E3;border-color:#F1DDAA;border-left:5px solid #E0A526;}
+.plan-bad{background:#FDEDEC;border-color:#F0C5C1;border-left:5px solid #D9534F;}
+.plan-title{font-size:17px;font-weight:800;color:#173D2A !important;margin-bottom:4px;}
+.plan-text{font-size:13.5px;color:#3C5A49 !important;}
+.plan-bar{height:10px;background:#E4EEE7;border-radius:6px;margin-top:10px;overflow:hidden;}
+.plan-bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#176B42,#25A36A);}
+.plan-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px;}
+.plan-stat{background:#FFFFFF;border:1px solid #DCEAE1;border-radius:14px;padding:12px 14px;text-align:center;}
+.plan-stat-value{font-size:20px;font-weight:800;color:#173D2A !important;line-height:1.15;}
+.plan-stat-label{font-size:11.5px;color:#4A6657 !important;margin-top:3px;}
+@keyframes planfade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+</style>
+""",
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="section-title">4. Trip checker and charging planner</div>',
+        unsafe_allow_html=True
+    )
+
+    _pl_full = float(saved["full_range"])
+    _pl_cap = float(saved["battery_capacity"])
+    _pl_pct = float(saved["battery_percentage"])
+    _pl_range = float(saved["remaining_range"])
+
+    trip_col, charge_col = st.columns(2)
+
+    # ---------------- TRIP CHECKER ----------------
+    with trip_col:
+        st.markdown("#### 🧭 Trip checker")
+        trip_km = st.number_input(
+            "Trip distance (km)",
+            min_value=0.0,
+            value=20.0,
+            step=1.0,
+            key="planner_trip_km"
+        )
+        round_trip = st.checkbox("Round trip (go and return)", key="planner_round_trip")
+
+        _trip_total = trip_km * (2 if round_trip else 1)
+        _trip_used_pct = _trip_total / _pl_full * 100
+        _trip_left_pct = _pl_pct - _trip_used_pct
+
+        if _trip_total == 0:
+            st.caption("Enter a trip distance to check it against your current battery.")
+        elif _trip_left_pct >= 10:
+            st.markdown(
+                '<div class="plan-status plan-ok">'
+                '<div class="plan-title">✅ You can make this trip</div>'
+                f'<div class="plan-text">{_trip_total:.1f} km uses about '
+                f'{_trip_used_pct:.0f}% of the battery. You would arrive with '
+                f'about {_trip_left_pct:.0f}%.</div>'
+                f'<div class="plan-bar"><div class="plan-bar-fill" style="width:{max(0, min(100, _trip_left_pct)):.0f}%;"></div></div>'
+                '</div>',
+                unsafe_allow_html=True
+            )
+        elif _trip_left_pct >= 0:
+            st.markdown(
+                '<div class="plan-status plan-warn">'
+                '<div class="plan-title">⚠️ Possible, but tight</div>'
+                f'<div class="plan-text">{_trip_total:.1f} km uses about '
+                f'{_trip_used_pct:.0f}% of the battery, leaving only about '
+                f'{_trip_left_pct:.0f}%. Plan a charge if you can.</div>'
+                f'<div class="plan-bar"><div class="plan-bar-fill" style="width:{max(0, min(100, _trip_left_pct)):.0f}%;"></div></div>'
+                '</div>',
+                unsafe_allow_html=True
+            )
+        else:
+            _short_km = _trip_total - _pl_range
+            st.markdown(
+                '<div class="plan-status plan-bad">'
+                '<div class="plan-title">❌ Not enough battery</div>'
+                f'<div class="plan-text">You are about {_short_km:.1f} km short. '
+                f'Your current range is about {_pl_range:.1f} km, and the trip '
+                f'needs {_trip_total:.1f} km. You need to charge first.</div>'
+                '</div>',
+                unsafe_allow_html=True
+            )
+        st.caption(
+            "Based on the model's estimate. Under 10% remaining is flagged as tight."
+        )
+
+    # ---------------- CHARGING PLANNER ----------------
+    with charge_col:
+        st.markdown("#### 🔌 Charging planner")
+        charger_kw = st.number_input(
+            "Charger power (kW)",
+            min_value=0.1,
+            value=3.3,
+            step=0.1,
+            key="planner_charger_kw"
+        )
+        target_pct = st.slider(
+            "Charge up to (%)",
+            min_value=1,
+            max_value=100,
+            value=100,
+            key="planner_target_pct"
+        )
+        price_kwh = st.number_input(
+            "Electricity price (per kWh)",
+            min_value=0.0,
+            value=8.0,
+            step=0.5,
+            key="planner_price_kwh"
+        )
+
+        if target_pct <= _pl_pct:
+            st.markdown(
+                '<div class="plan-status plan-ok">'
+                '<div class="plan-title">🔋 Already there</div>'
+                f'<div class="plan-text">Your battery ({_pl_pct:.0f}%) is already at '
+                f'or above {target_pct}%. No charging needed.</div>'
+                '</div>',
+                unsafe_allow_html=True
+            )
+        else:
+            _ch_eff = 0.90
+            _ch_added_kwh = _pl_cap * (target_pct - _pl_pct) / 100
+            _ch_grid_kwh = _ch_added_kwh / _ch_eff
+            _ch_hours = _ch_grid_kwh / charger_kw
+            _ch_h = int(_ch_hours)
+            _ch_m = int(round((_ch_hours - _ch_h) * 60))
+            if _ch_m == 60:
+                _ch_h, _ch_m = _ch_h + 1, 0
+            _ch_cost = _ch_grid_kwh * price_kwh
+            _ch_gain_km = _pl_full * (target_pct - _pl_pct) / 100
+            st.markdown(
+                '<div class="plan-stats">'
+                '<div class="plan-stat">'
+                f'<div class="plan-stat-value">{_ch_h}h {_ch_m:02d}m</div>'
+                '<div class="plan-stat-label">Charging time</div></div>'
+                '<div class="plan-stat">'
+                f'<div class="plan-stat-value">{_ch_cost:.2f}</div>'
+                '<div class="plan-stat-label">Estimated cost</div></div>'
+                '<div class="plan-stat">'
+                f'<div class="plan-stat-value">+{_ch_gain_km:.0f} km</div>'
+                '<div class="plan-stat-label">Range gained</div></div>'
+                '</div>',
+                unsafe_allow_html=True
+            )
+            st.caption(
+                f"Charging {_pl_pct:.0f}% to {target_pct}% adds about "
+                f"{_ch_added_kwh:.2f} kWh to the battery. Assumes 90% charging "
+                "efficiency. Real charging slows near 100%, so treat this as an estimate."
+            )
+
+    # ========================================================
+    # SPEED SWEET SPOT (added)
+    # Re-uses the existing model on the saved inputs, changing only speed.
+    # ========================================================
+    st.markdown("---")
+    st.markdown(
+        '<div class="section-title">5. Your speed sweet spot</div>',
+        unsafe_allow_html=True
+    )
+
+    try:
+        _sw_col = "avg_driving_speed_kmh"
+        _sw_lo, _sw_hi = 10.0, 100.0
+        if dataset is not None and _sw_col in dataset.columns:
+            _sw_lo = float(dataset[_sw_col].min())
+            _sw_hi = float(dataset[_sw_col].max())
+        _sw_lo = max(5.0, _sw_lo)
+        if _sw_hi - _sw_lo < 10:
+            _sw_hi = _sw_lo + 10
+
+        _sw_speeds = [
+            _sw_lo + (_sw_hi - _sw_lo) * i / 24 for i in range(25)
+        ]
+        _sw_rows = []
+        for _sp in _sw_speeds:
+            _row = saved["input_values"].copy()
+            _row[_sw_col] = _sp
+            _sw_rows.append([_row[c] for c in FEATURES])
+        _sw_frame = pd.DataFrame(_sw_rows, columns=FEATURES)
+        _sw_ranges = [float(v) for v in model.predict(_sw_frame)]
+
+        _sw_best_i = max(range(len(_sw_ranges)), key=lambda i: _sw_ranges[i])
+        _sw_best_speed = _sw_speeds[_sw_best_i]
+        _sw_best_range = _sw_ranges[_sw_best_i]
+        _sw_user_speed = float(saved["avg_speed"])
+        _sw_user_range = float(saved["full_range"])
+        _sw_gain = _sw_best_range - _sw_user_range
+
+        sweet_fig, sweet_ax = plt.subplots(figsize=(9, 3.6))
+        sweet_ax.fill_between(_sw_speeds, _sw_ranges, color="#25A36A", alpha=0.16)
+        sweet_ax.plot(
+            _sw_speeds, _sw_ranges,
+            color="#176B42", linewidth=3, solid_capstyle="round"
+        )
+        sweet_ax.scatter(
+            [_sw_best_speed], [_sw_best_range],
+            s=170, color="#F2B632", edgecolor="#FFFFFF", linewidth=2, zorder=5
+        )
+        sweet_ax.annotate(
+            f"Best: {_sw_best_range:.0f} km",
+            (_sw_best_speed, _sw_best_range),
+            textcoords="offset points", xytext=(0, 14),
+            ha="center", fontsize=10, fontweight="bold", color="#17452E"
+        )
+        sweet_ax.scatter(
+            [_sw_user_speed], [_sw_user_range],
+            s=110, color="#0F2E23", edgecolor="#FFFFFF", linewidth=2, zorder=6
+        )
+        sweet_ax.annotate(
+            "You",
+            (_sw_user_speed, _sw_user_range),
+            textcoords="offset points", xytext=(0, -20),
+            ha="center", fontsize=10, fontweight="bold", color="#0F2E23"
+        )
+        _sw_pad = (max(_sw_ranges) - min(_sw_ranges)) * 0.25 or 1
+        sweet_ax.set_ylim(
+            max(0, min(_sw_ranges) - _sw_pad), max(_sw_ranges) + _sw_pad
+        )
+        sweet_ax.set_xlabel("Average driving speed (km/h)", color="#3C5A49")
+        sweet_ax.set_ylabel("Estimated full range (km)", color="#3C5A49")
+        sweet_ax.tick_params(colors="#52675B")
+        for _side in ("top", "right"):
+            sweet_ax.spines[_side].set_visible(False)
+        for _side in ("left", "bottom"):
+            sweet_ax.spines[_side].set_color("#CFE0D5")
+        sweet_ax.grid(alpha=0.18)
+        sweet_ax.set_axisbelow(True)
+        sweet_fig.patch.set_alpha(0)
+        sweet_ax.set_facecolor("none")
+        sweet_fig.tight_layout()
+        st.pyplot(sweet_fig, use_container_width=True)
+        plt.close(sweet_fig)
+
+        if abs(_sw_gain) < 0.5:
+            _sw_msg = "You are already driving at the model's most efficient speed."
+        else:
+            _sw_msg = (
+                f"Driving at about {_sw_best_speed:.0f} km/h instead of "
+                f"{_sw_user_speed:.0f} km/h could add roughly {_sw_gain:.1f} km "
+                "of full-battery range."
+            )
+
+        st.markdown(
+            '<div class="plan-stats">'
+            '<div class="plan-stat">'
+            f'<div class="plan-stat-value">{_sw_best_speed:.0f} km/h</div>'
+            '<div class="plan-stat-label">Most efficient speed</div></div>'
+            '<div class="plan-stat">'
+            f'<div class="plan-stat-value">{_sw_user_speed:.0f} km/h</div>'
+            '<div class="plan-stat-label">Your speed</div></div>'
+            '<div class="plan-stat">'
+            f'<div class="plan-stat-value">{_sw_gain:+.1f} km</div>'
+            '<div class="plan-stat-label">Possible range change</div></div>'
+            '</div>',
+            unsafe_allow_html=True
+        )
+        st.markdown(
+            f'<div class="plan-status plan-ok"><div class="plan-text">{_sw_msg}</div></div>',
+            unsafe_allow_html=True
+        )
+        st.caption(
+            "Only speed changes; every other input stays as you entered it. "
+            "The curve covers the speed range found in the training data and "
+            "is the model's estimate, not a measured result."
+        )
+    except Exception as sweet_error:
+        st.info("The speed sweet-spot chart is not available for this prediction.")
+
     st.markdown("---")
     st.markdown("### Compare another vehicle")
     st.caption(
@@ -2107,3 +2503,6 @@ st.markdown("""
     Estimates are for educational and informational purposes.
 </div>
 """, unsafe_allow_html=True)
+
+# Refresh the live dashboard card now that any new prediction is saved
+dashboard_slot.markdown(_dashboard_html(), unsafe_allow_html=True)
