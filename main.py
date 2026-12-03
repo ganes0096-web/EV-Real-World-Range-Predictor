@@ -3,6 +3,9 @@ import streamlit as st
 import pandas as pd
 import joblib
 import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
+from io import BytesIO
+from datetime import datetime
 from pathlib import Path
 
 # ============================================================
@@ -212,6 +215,9 @@ if "assistant_messages" not in st.session_state:
             )
         }
     ]
+
+if "prediction_history" not in st.session_state:
+    st.session_state.prediction_history = []
 
 # ============================================================
 # 6. CUSTOM CSS - HIGH CONTRAST AND READABILITY
@@ -699,6 +705,111 @@ div[data-testid="stDialog"] input {
     }
 }
 
+
+/* PREMIUM DASHBOARD ENHANCEMENTS */
+.stApp {
+    background:
+        radial-gradient(circle at 8% 0%, rgba(31, 132, 84, 0.08), transparent 28%),
+        #F5F8F6 !important;
+}
+.block-container { max-width: 1320px; }
+.hero {
+    background: linear-gradient(115deg, #102F24 0%, #176B42 58%, #25A36A 100%);
+    box-shadow: 0 12px 30px rgba(19, 83, 52, 0.14);
+    position: relative;
+    overflow: hidden;
+}
+.hero:after {
+    content: "⚡";
+    position: absolute;
+    right: 34px;
+    top: 8px;
+    font-size: 76px;
+    opacity: 0.14;
+}
+.result-card {
+    border: 1px solid #DCEAE1;
+    box-shadow: 0 8px 24px rgba(19, 67, 43, 0.07);
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+.result-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px rgba(19, 67, 43, 0.12);
+}
+.stButton > button, .stDownloadButton > button {
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+}
+div[data-testid="stTabs"] button {
+    font-weight: 700 !important;
+}
+div[data-testid="stMetric"] {
+    background: #FFFFFF;
+    border: 1px solid #E1ECE5;
+    border-radius: 13px;
+    padding: 13px;
+}
+div[data-testid="stMetric"] label { color: #315642 !important; }
+div[data-testid="stMetricValue"] { color: #176B42 !important; }
+
+/* DASHBOARD OVERVIEW - VISUAL ONLY */
+.dashboard-overview-title {
+    color: #315642;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    margin: 4px 0 10px 2px;
+}
+.dashboard-overview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin: 0 0 28px 0;
+}
+.dashboard-overview-card {
+    background: linear-gradient(145deg, #FFFFFF, #F0F7F2);
+    border: 1px solid #DCEAE1;
+    border-radius: 15px;
+    padding: 17px 18px;
+    box-shadow: 0 7px 20px rgba(19, 67, 43, 0.055);
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+.dashboard-overview-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 25px rgba(19, 67, 43, 0.10);
+}
+.dashboard-overview-icon {
+    font-size: 21px;
+    margin-bottom: 8px;
+}
+.dashboard-overview-value {
+    color: #176B42;
+    font-size: 24px;
+    line-height: 1.15;
+    font-weight: 850;
+}
+.dashboard-overview-label {
+    color: #315642;
+    font-size: 12px;
+    font-weight: 650;
+    margin-top: 5px;
+}
+.section-title {
+    border-left: 4px solid #25A36A;
+    padding-left: 11px;
+}
+.info-card {
+    box-shadow: 0 7px 20px rgba(19, 67, 43, 0.045);
+    transition: transform .18s ease;
+}
+.info-card:hover { transform: translateY(-2px); }
+
+@media (max-width: 700px) {
+    .dashboard-overview { grid-template-columns: 1fr; gap: 9px; }
+    .dashboard-overview-card { padding: 13px 15px; }
+    .dashboard-overview-value { font-size: 21px; }
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -822,6 +933,27 @@ st.markdown("""
     <div class="hero-text">
         Enter your vehicle specifications and driving conditions
         to estimate your electric vehicle's driving range.
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+st.markdown("""
+<div class="dashboard-overview-title">DASHBOARD OVERVIEW</div>
+<div class="dashboard-overview">
+    <div class="dashboard-overview-card">
+        <div class="dashboard-overview-icon">🚘</div>
+        <div class="dashboard-overview-value">05</div>
+        <div class="dashboard-overview-label">Vehicle categories</div>
+    </div>
+    <div class="dashboard-overview-card">
+        <div class="dashboard-overview-icon">⚙️</div>
+        <div class="dashboard-overview-value">12</div>
+        <div class="dashboard-overview-label">Driving & vehicle inputs</div>
+    </div>
+    <div class="dashboard-overview-card">
+        <div class="dashboard-overview-icon">📊</div>
+        <div class="dashboard-overview-value">AI / ML</div>
+        <div class="dashboard-overview-label">Range estimation model</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
@@ -1095,6 +1227,38 @@ if predict_button:
                 full_range * battery_percentage / 100
             )
 
+            history_record = {
+                "Date and time": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "Vehicle": vehicle_type,
+                "Battery (%)": battery_percentage,
+                "Full range (km)": round(full_range, 2),
+                "Available range (km)": round(remaining_range, 2),
+                "Speed (km/h)": avg_speed,
+                "Temperature (C)": ambient_temperature,
+            }
+            st.session_state.prediction_history.insert(0, history_record)
+            st.session_state.prediction_history = st.session_state.prediction_history[:20]
+            st.session_state.last_prediction = {
+                "vehicle_type": vehicle_type,
+                "profile": profile.copy(),
+                "input_values": input_values.copy(),
+                "full_range": full_range,
+                "remaining_range": remaining_range,
+                "battery_percentage": battery_percentage,
+                "battery_capacity": battery_capacity,
+                "motor_power": motor_power,
+                "vehicle_weight": vehicle_weight,
+                "avg_speed": avg_speed,
+                "ambient_temperature": ambient_temperature,
+                "motor_efficiency": motor_efficiency,
+                "passengers": passengers,
+                "battery_age": battery_age,
+                "ac_usage_label": ac_usage_label,
+                "terrain_label": terrain_label,
+                "traffic_label": traffic_label,
+                "driving_label": driving_label,
+            }
+
             st.markdown("---")
 
             st.markdown(
@@ -1133,6 +1297,43 @@ if predict_button:
                 </div>
                 """, unsafe_allow_html=True)
 
+            # CIRCULAR RANGE GAUGE
+            gauge_col, gauge_text_col = st.columns([1, 2])
+            with gauge_col:
+                gauge_fig, gauge_ax = plt.subplots(figsize=(3.2, 3.2))
+                gauge_ax.pie(
+                    [battery_percentage, 100 - battery_percentage],
+                    startangle=90,
+                    counterclock=False,
+                    colors=["#1D7549", "#E4EEE7"],
+                    wedgeprops={"width": 0.22, "edgecolor": "#F7FAF8"}
+                )
+                gauge_ax.text(
+                    0, 0.04, f"{battery_percentage}%",
+                    ha="center", va="center",
+                    fontsize=25, fontweight="bold", color="#17452E"
+                )
+                gauge_ax.text(
+                    0, -0.22, "BATTERY LEFT",
+                    ha="center", va="center",
+                    fontsize=8, color="#52675B"
+                )
+                gauge_ax.set(aspect="equal")
+                gauge_fig.patch.set_alpha(0)
+                st.pyplot(gauge_fig, use_container_width=False)
+                plt.close(gauge_fig)
+            with gauge_text_col:
+                st.markdown("### Your estimated driving capability")
+                st.markdown(
+                    f"With **{battery_percentage}%** battery remaining, "
+                    f"the model estimates approximately **{remaining_range:.1f} km** "
+                    "of available driving range."
+                )
+                st.caption(
+                    "The circular indicator represents the battery percentage entered, "
+                    "not a measured battery-health score."
+                )
+
             # RANGE CHART
 
             st.markdown("### Range comparison")
@@ -1169,6 +1370,54 @@ if predict_button:
             plt.tight_layout()
             st.pyplot(fig)
             plt.close(fig)
+
+            # MODEL-BASED DRIVING CONDITION ANALYTICS
+            st.markdown("### Driving condition impact explorer")
+            st.caption(
+                "These are model estimates generated by changing one input at a time. "
+                "They show how this trained model responds to the selected scenarios."
+            )
+            scenario_rows = []
+            scenario_labels = []
+
+            scenario_specs = [
+                ("Current conditions", {}),
+                ("AC off", {"ac_usage": 0}),
+                ("AC on", {"ac_usage": 1}),
+                ("Light traffic", {"traffic_condition": 0}),
+                ("Heavy traffic", {"traffic_condition": 2}),
+                ("Flat roads", {"terrain_type": 0}),
+                ("Hilly roads", {"terrain_type": 1}),
+                ("Lower speed (30 km/h)", {"avg_driving_speed_kmh": 30}),
+                ("Higher speed (80 km/h)", {"avg_driving_speed_kmh": 80}),
+            ]
+
+            for scenario_name, overrides in scenario_specs:
+                scenario_values = input_values.copy()
+                scenario_values.update(overrides)
+                scenario_frame = pd.DataFrame(
+                    [[scenario_values[column] for column in FEATURES]],
+                    columns=FEATURES
+                )
+                try:
+                    scenario_prediction = float(model.predict(scenario_frame)[0])
+                    scenario_rows.append(scenario_prediction)
+                    scenario_labels.append(scenario_name)
+                except Exception:
+                    continue
+
+            if scenario_rows:
+                scenario_fig, scenario_ax = plt.subplots(figsize=(10, 4.2))
+                scenario_ax.barh(scenario_labels[::-1], scenario_rows[::-1], color="#238653")
+                scenario_ax.set_xlabel("Model-estimated full range (km)")
+                scenario_ax.set_title("How selected conditions affect the model output")
+                scenario_ax.spines["top"].set_visible(False)
+                scenario_ax.spines["right"].set_visible(False)
+                scenario_ax.grid(axis="x", alpha=0.2)
+                scenario_ax.set_axisbelow(True)
+                scenario_fig.tight_layout()
+                st.pyplot(scenario_fig, use_container_width=True)
+                plt.close(scenario_fig)
 
             # TRAINING DATA RANGE CHECK
 
@@ -1229,7 +1478,148 @@ if predict_button:
         st.exception(error)
 
 # ============================================================
-# 14. ABOUT THE PROJECT
+# PERSISTENT COMPARISON AND PDF REPORT
+# ============================================================
+
+if st.session_state.get("last_prediction"):
+    saved = st.session_state.last_prediction
+    st.markdown("---")
+    st.markdown("### Compare another vehicle")
+    st.caption(
+        "Compare another built-in vehicle profile under the same driving conditions."
+    )
+    comparison_options = [
+        name for name in VEHICLE_PROFILES if name != saved["vehicle_type"]
+    ]
+    compare_vehicle = st.selectbox(
+        "Choose a second vehicle",
+        comparison_options,
+        key="comparison_vehicle"
+    )
+    if st.button("Compare vehicle ranges", key="compare_vehicle_button"):
+        compare_profile = VEHICLE_PROFILES[compare_vehicle]
+        compare_values = saved["input_values"].copy()
+        compare_values.update({
+            "battery_capacity_kWh": compare_profile["battery"],
+            "motor_power_kW": compare_profile["motor"],
+            "vehicle_weight_kg": compare_profile["weight"],
+            "passengers": compare_profile["passengers"],
+        })
+        compare_frame = pd.DataFrame(
+            [[compare_values[column] for column in FEATURES]],
+            columns=FEATURES
+        )
+        try:
+            compare_full_range = float(model.predict(compare_frame)[0])
+            compare_available_range = (
+                compare_full_range * saved["battery_percentage"] / 100
+            )
+            compare_col1, compare_col2 = st.columns(2)
+            with compare_col1:
+                st.metric(
+                    f'{saved["vehicle_type"]} available range',
+                    f'{saved["remaining_range"]:.1f} km'
+                )
+            with compare_col2:
+                st.metric(
+                    f"{compare_vehicle} available range",
+                    f"{compare_available_range:.1f} km",
+                    delta=f"{compare_available_range - saved['remaining_range']:+.1f} km"
+                )
+            st.caption(
+                "The comparison uses each profile's default battery, motor, weight "
+                "and passenger values; other driving inputs are held constant."
+            )
+        except Exception as compare_error:
+            st.error("Could not compare the selected vehicle.")
+            st.exception(compare_error)
+
+    # Create the PDF from the most recent prediction and keep the button visible.
+    report_buffer = BytesIO()
+    report_fig = plt.figure(figsize=(8.27, 11.69))
+    report_fig.text(
+        0.10, 0.94, "EV RANGE PREDICTION REPORT",
+        fontsize=18, fontweight="bold", color="#17452E"
+    )
+    report_fig.text(
+        0.10, 0.90, f"Generated: {datetime.now():%Y-%m-%d %H:%M}",
+        fontsize=9, color="#52675B"
+    )
+    report_fig.text(0.10, 0.84, f'Vehicle: {saved["vehicle_type"]}', fontsize=13)
+    report_fig.text(
+        0.10, 0.79, f'Estimated full range: {saved["full_range"]:.1f} km',
+        fontsize=13, fontweight="bold"
+    )
+    report_fig.text(
+        0.10, 0.75, f'Battery remaining: {saved["battery_percentage"]}%',
+        fontsize=12
+    )
+    report_fig.text(
+        0.10, 0.71, f'Estimated available range: {saved["remaining_range"]:.1f} km',
+        fontsize=13, fontweight="bold", color="#176B42"
+    )
+    report_fig.text(0.10, 0.64, "Vehicle and driving inputs", fontsize=12,
+                    fontweight="bold")
+    report_lines = [
+        f'Battery capacity: {saved["battery_capacity"]} kWh',
+        f'Motor power: {saved["motor_power"]} kW',
+        f'Vehicle weight: {saved["vehicle_weight"]} kg',
+        f'Average speed: {saved["avg_speed"]} km/h',
+        f'Ambient temperature: {saved["ambient_temperature"]} C',
+        f'Motor efficiency: {saved["motor_efficiency"]}%',
+        f'Passengers: {saved["passengers"]}',
+        f'Battery age: {saved["battery_age"]} years',
+        f'Air conditioning: {saved["ac_usage_label"]}',
+        f'Terrain: {saved["terrain_label"]}',
+        f'Traffic: {saved["traffic_label"]}',
+        f'Driving style: {saved["driving_label"]}',
+    ]
+    for line_index, line in enumerate(report_lines):
+        report_fig.text(0.12, 0.60 - line_index * 0.027, line, fontsize=10)
+    report_fig.text(
+        0.10, 0.20,
+        "Disclaimer: This is a machine-learning estimate for educational and "
+        "informational use. Actual range may vary with real conditions.",
+        fontsize=9, wrap=True, color="#52675B"
+    )
+    # No axes are created for this text-only PDF page, so no axis call is needed.
+    with PdfPages(report_buffer) as pdf:
+        pdf.savefig(report_fig, bbox_inches="tight")
+    plt.close(report_fig)
+    st.download_button(
+        "Download prediction report (PDF)",
+        data=report_buffer.getvalue(),
+        file_name="EV_Range_Prediction_Report.pdf",
+        mime="application/pdf",
+        use_container_width=True
+    )
+
+# ============================================================
+# 14. PREDICTION HISTORY
+# ============================================================
+
+st.markdown("---")
+st.markdown(
+    '<div class="section-title">Your recent predictions</div>',
+    unsafe_allow_html=True
+)
+if st.session_state.prediction_history:
+    history_df = pd.DataFrame(st.session_state.prediction_history)
+    st.dataframe(history_df, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Download prediction history (CSV)",
+        data=history_df.to_csv(index=False).encode("utf-8"),
+        file_name="EV_Prediction_History.csv",
+        mime="text/csv"
+    )
+    if st.button("Clear prediction history"):
+        st.session_state.prediction_history = []
+        st.rerun()
+else:
+    st.info("Your predictions will appear here after you calculate an EV range.")
+
+# ============================================================
+# 15. ABOUT THE PROJECT
 # ============================================================
 
 st.markdown("---")
@@ -1262,7 +1652,7 @@ with col2:
     """, unsafe_allow_html=True)
 
 # ============================================================
-# 15. FOOTER
+# 16. FOOTER
 # ============================================================
 
 st.markdown("""
