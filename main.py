@@ -817,6 +817,35 @@ div[data-testid="stMetricValue"] { color: #176B42 !important; }
 # 7. EV ASSISTANT CHAT WINDOW
 # ============================================================
 
+def _append_assistant_message(question):
+    """Add a quick-question exchange before the dialog reruns."""
+    st.session_state.assistant_messages.append({
+        "role": "user",
+        "content": question
+    })
+    st.session_state.assistant_messages.append({
+        "role": "assistant",
+        "content": find_answer(question)
+    })
+
+
+def _submit_assistant_message():
+    """Process the chat input in a callback so the dialog stays open."""
+    question = st.session_state.get("assistant_input", "").strip()
+    if question:
+        _append_assistant_message(question)
+
+
+def _clear_assistant_chat():
+    st.session_state.assistant_messages = [{
+        "role": "assistant",
+        "content": (
+            "Chat cleared. What would you like to know "
+            "about electric vehicles?"
+        )
+    }]
+
+
 @st.dialog("⚡ EV Assistant", width="small")
 def show_assistant():
 
@@ -825,6 +854,8 @@ def show_assistant():
         unsafe_allow_html=True
     )
 
+    # Show the conversation first; the question box is placed at the
+    # bottom of the chat panel so it is ready for the next message.
     for message in st.session_state.assistant_messages:
         with st.chat_message(message["role"]):
             st.write(message["content"])
@@ -839,61 +870,38 @@ def show_assistant():
     ]
 
     for index, question in enumerate(quick_questions):
-        if st.button(
+        st.button(
             question,
             key=f"quick_question_{index}",
-            use_container_width=True
-        ):
-            st.session_state.assistant_messages.append({
-                "role": "user",
-                "content": question
-            })
-
-            st.session_state.assistant_messages.append({
-                "role": "assistant",
-                "content": find_answer(question)
-            })
-
-            st.rerun()
+            use_container_width=True,
+            on_click=_append_assistant_message,
+            args=(question,)
+        )
 
     st.markdown("---")
 
+    # Keep the message composer at the bottom of the chatbot panel.
+    # Callback behavior is unchanged, so the dialog stays open on send.
     with st.form("assistant_chat_form", clear_on_submit=True):
-        user_message = st.text_input(
+        st.text_input(
             "Your message",
-            placeholder="Ask about electric vehicles..."
+            placeholder="Ask about electric vehicles...",
+            key="assistant_input"
         )
-
-        send = st.form_submit_button(
+        st.form_submit_button(
             "Send message",
-            use_container_width=True
+            use_container_width=True,
+            on_click=_submit_assistant_message
         )
-
-    if send and user_message.strip():
-        st.session_state.assistant_messages.append({
-            "role": "user",
-            "content": user_message.strip()
-        })
-
-        st.session_state.assistant_messages.append({
-            "role": "assistant",
-            "content": find_answer(user_message.strip())
-        })
-
-        st.rerun()
 
     col_a, col_b = st.columns(2)
 
     with col_a:
-        if st.button("Clear chat", use_container_width=True):
-            st.session_state.assistant_messages = [{
-                "role": "assistant",
-                "content": (
-                    "Chat cleared. What would you like to know "
-                    "about electric vehicles?"
-                )
-            }]
-            st.rerun()
+        st.button(
+            "Clear chat",
+            use_container_width=True,
+            on_click=_clear_assistant_chat
+        )
 
     with col_b:
         if st.button("Close", use_container_width=True):
