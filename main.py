@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import joblib
@@ -448,6 +449,19 @@ div[class*="st-key-vehicle_logo_"] button[kind="primary"] {
     box-shadow: 0 3px 12px rgba(29, 117, 73, 0.18);
 }
 
+/* Larger vehicle logos (icon inside the Streamlit button label) */
+div[class*="st-key-vehicle_logo_"] button {
+    min-height: 88px !important;
+    height: 88px !important;
+}
+
+div[class*="st-key-vehicle_logo_"] button p,
+div[class*="st-key-vehicle_logo_"] button div[data-testid="stMarkdownContainer"] {
+    font-size: 46px !important;
+    line-height: 1 !important;
+    margin: 0 !important;
+}
+
 .vehicle-name {
     text-align: center;
     color: #244C35 !important;
@@ -817,6 +831,16 @@ div[data-testid="stDialog"] input {
         min-height: 55px !important;
         height: 55px !important;
         font-size: 21px !important;
+    }
+
+    div[class*="st-key-vehicle_logo_"] button {
+        min-height: 68px !important;
+        height: 68px !important;
+    }
+
+    div[class*="st-key-vehicle_logo_"] button p,
+    div[class*="st-key-vehicle_logo_"] button div[data-testid="stMarkdownContainer"] {
+        font-size: 34px !important;
     }
 
     .vehicle-name {
