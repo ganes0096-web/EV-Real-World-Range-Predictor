@@ -967,6 +967,99 @@ div[data-testid="stMetricValue"] { color: #176B42 !important; }
 """, unsafe_allow_html=True)
 
 # ============================================================
+# LIGHT, READABLE MAIN-PAGE CONTROLS
+# Works in both light and dark browser modes. Only the main page is
+# styled; the chatbot dialog, vehicle logos and launcher are untouched.
+# ============================================================
+
+st.markdown("""
+<style>
+:root { color-scheme: light; }
+
+/* Top bar */
+header[data-testid="stHeader"] {
+    background: rgba(245, 248, 246, 0.94) !important;
+}
+header[data-testid="stHeader"] * {
+    color: #24563B !important;
+}
+
+/* Action buttons: Predict, Compare, Download, Clear */
+:where([data-testid="stMain"], section.main)
+:where(div[data-testid="stButton"], div[data-testid="stDownloadButton"]) button {
+    background: #176B42 !important;
+    color: #FFFFFF !important;
+    border: 1px solid #176B42 !important;
+    font-weight: 650 !important;
+    box-shadow: 0 3px 10px rgba(23, 107, 66, 0.16);
+    transition: background .18s ease, transform .18s ease;
+}
+:where([data-testid="stMain"], section.main)
+:where(div[data-testid="stButton"], div[data-testid="stDownloadButton"]) button:hover {
+    background: #104F30 !important;
+    border-color: #104F30 !important;
+    transform: translateY(-1px);
+}
+:where([data-testid="stMain"], section.main)
+:where(div[data-testid="stButton"], div[data-testid="stDownloadButton"]) button p {
+    color: inherit !important;
+}
+
+/* Inputs and dropdowns */
+:where([data-testid="stMain"], section.main) [data-baseweb="select"] > div,
+:where([data-testid="stMain"], section.main) [data-baseweb="input"],
+:where([data-testid="stMain"], section.main) [data-baseweb="base-input"] {
+    background: #FFFFFF !important;
+    border-color: #DCE9E0 !important;
+}
+:where([data-testid="stMain"], section.main) [data-baseweb="select"] * ,
+:where([data-testid="stMain"], section.main) [data-baseweb="base-input"] input {
+    color: #244C35 !important;
+    -webkit-text-fill-color: #244C35 !important;
+}
+:where([data-testid="stMain"], section.main) [data-baseweb="select"] svg {
+    fill: #24563B !important;
+}
+:where([data-testid="stMain"], section.main) [data-testid="stNumberInput"] button {
+    background: #EAF3EE !important;
+    color: #24563B !important;
+    border: none !important;
+}
+
+/* Recent predictions table */
+.ev-history-wrap {
+    overflow-x: auto;
+    border: 1px solid #DCEAE1;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(19, 67, 43, 0.07);
+    margin-bottom: 14px;
+    background: #FFFFFF;
+}
+.ev-history-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+}
+.ev-history-table th {
+    background: #176B42;
+    color: #FFFFFF !important;
+    text-align: left;
+    font-weight: 650;
+    padding: 11px 14px;
+    white-space: nowrap;
+}
+.ev-history-table td {
+    color: #244C35 !important;
+    padding: 10px 14px;
+    border-top: 1px solid #E6F0EA;
+    background: #FFFFFF;
+    white-space: nowrap;
+}
+.ev-history-table tbody tr:nth-child(even) td { background: #F3F8F5; }
+</style>
+""", unsafe_allow_html=True)
+
+# ============================================================
 # 7. EV ASSISTANT CHAT WINDOW
 # ============================================================
 
@@ -1218,7 +1311,7 @@ st.markdown(
 
 vehicle_key = vehicle_type.lower().replace(" ", "_")
 
-with st.form("ev_prediction_form"):
+with st.container():
 
     col1, col2, col3 = st.columns(3)
 
@@ -1335,8 +1428,9 @@ with st.form("ev_prediction_form"):
 
     st.markdown("---")
 
-    predict_button = st.form_submit_button(
+    predict_button = st.button(
         "⚡ Predict EV Range",
+        key="predict_ev_range_button",
         use_container_width=True
     )
 
@@ -1778,7 +1872,12 @@ st.markdown(
 )
 if st.session_state.prediction_history:
     history_df = pd.DataFrame(st.session_state.prediction_history)
-    st.dataframe(history_df, use_container_width=True, hide_index=True)
+    st.markdown(
+        '<div class="ev-history-wrap">'
+        + history_df.to_html(index=False, border=0, classes="ev-history-table").replace("\n", "")
+        + '</div>',
+        unsafe_allow_html=True
+    )
     st.download_button(
         "Download prediction history (CSV)",
         data=history_df.to_csv(index=False).encode("utf-8"),
