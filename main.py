@@ -1393,6 +1393,87 @@ st.markdown(
     unsafe_allow_html=True
 )
 
+
+# ============================================================
+# VEHICLE SPECIFICATIONS: ATTRACTIVE INPUT STYLING
+# Scoped to the main page only; chatbot dialog, vehicle logos and
+# launcher are untouched.
+# ============================================================
+
+st.markdown("""
+<style>
+/* Card that holds the specification inputs */
+div[class*="st-key-spec_card"] {
+    background: #FFFFFF;
+    border: 1px solid #DCEAE1;
+    border-radius: 20px;
+    padding: 26px 28px 8px 28px;
+    box-shadow: 0 10px 30px rgba(19, 67, 43, 0.08);
+    background-image: linear-gradient(180deg, #F3FAF6 0%, #FFFFFF 90px);
+}
+
+/* Labels */
+div[class*="st-key-spec_card"] div[data-testid="stWidgetLabel"] p {
+    color: #173D2A !important;
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.2px;
+}
+
+/* Input and dropdown boxes */
+div[class*="st-key-spec_card"] div[data-baseweb="input"],
+div[class*="st-key-spec_card"] div[data-baseweb="select"] > div {
+    background: #F7FBF8 !important;
+    border: 1.5px solid #D3E6DA !important;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 6px rgba(19, 67, 43, 0.05);
+    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+div[class*="st-key-spec_card"] div[data-baseweb="input"]:hover,
+div[class*="st-key-spec_card"] div[data-baseweb="select"] > div:hover {
+    border-color: #25A36A !important;
+    box-shadow: 0 6px 16px rgba(37, 163, 106, 0.16);
+    transform: translateY(-1px);
+}
+div[class*="st-key-spec_card"] div[data-baseweb="input"]:focus-within,
+div[class*="st-key-spec_card"] div[data-baseweb="select"] > div:focus-within {
+    border-color: #25A36A !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 0 0 3px rgba(37, 163, 106, 0.22) !important;
+}
+div[class*="st-key-spec_card"] div[data-baseweb="input"] input {
+    font-weight: 600;
+}
+
+/* + / - buttons */
+div[class*="st-key-spec_card"] div[data-testid="stNumberInput"] button {
+    background: #E3F1E8 !important;
+    color: #176B42 !important;
+    border: none !important;
+    transition: background .15s ease, color .15s ease;
+}
+div[class*="st-key-spec_card"] div[data-testid="stNumberInput"] button:hover {
+    background: #25A36A !important;
+    color: #FFFFFF !important;
+}
+
+/* Slider: turn the default red into the app green */
+div[class*="st-key-spec_card"] div[data-testid="stSlider"] div[data-baseweb="slider"] {
+    filter: hue-rotate(150deg) saturate(0.9);
+}
+div[class*="st-key-spec_card"] div[data-testid="stSlider"] div[role="slider"] {
+    box-shadow: 0 0 0 5px rgba(37, 163, 106, 0.18);
+}
+div[class*="st-key-spec_card"] div[data-testid="stSliderThumbValue"] {
+    font-weight: 800 !important;
+}
+
+@media (max-width: 700px) {
+    div[class*="st-key-spec_card"] { padding: 18px 16px 4px 16px; border-radius: 16px; }
+}
+</style>
+""", unsafe_allow_html=True)
+
 # ============================================================
 # 12. VEHICLE SPECIFICATIONS
 # ============================================================
@@ -1404,7 +1485,7 @@ st.markdown(
 
 vehicle_key = vehicle_type.lower().replace(" ", "_")
 
-with st.container():
+with st.container(key="spec_card"):
 
     col1, col2, col3 = st.columns(3)
 
