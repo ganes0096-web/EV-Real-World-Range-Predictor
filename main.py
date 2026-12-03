@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import joblib
@@ -166,15 +165,142 @@ EV_ANSWERS = {
         "The result is an estimate produced by your trained machine-learning model. Actual range can differ depending on real driving conditions.",
 
     "How do I use the predictor?":
-        "Choose a vehicle category, enter its specifications and driving conditions, set the remaining battery percentage, and select Predict EV Range."
+        "Choose a vehicle category, enter its specifications and driving conditions, set the remaining battery percentage, and select Predict EV Range.",
+
+    # ---- Additional EV Assistant topics (quick questions) ----
+    "Battery lifespan and degradation":
+        "EV batteries lose capacity slowly over time, a process called degradation. Most modern lithium-ion packs keep roughly 70-80% of their original capacity after 8-10 years or around 1,00,000-1,60,000 km, and many manufacturers offer a warranty covering this. Degradation is faster with frequent fast charging, regularly charging to 100% or draining to 0%, and prolonged exposure to high heat. Keeping the charge between about 20% and 80% for daily use helps extend battery life. A degraded battery means lower usable capacity, so the predicted range will also be lower.",
+
+    "Battery charging time":
+        "Charging time depends on battery capacity, charger power, and the vehicle's maximum charging rate. As a rough guide: charging time (hours) = battery capacity (kWh) / charger power (kW), plus some loss. A standard home socket (about 2-3 kW) can take several hours for a scooter or overnight for a car. A home or office AC wall charger (about 3-7 kW) typically needs 6-10 hours for a car battery. DC fast chargers can add 10% to 80% in roughly 30-60 minutes, but charging slows down above about 80% to protect the battery.",
+
+    "Regenerative braking":
+        "Regenerative braking turns the motor into a generator when you lift off the accelerator or press the brake. Instead of wasting the vehicle's motion as heat in the brake pads, it converts part of it back into electricity and sends it to the battery. It is most useful in stop-and-go traffic and when going downhill, and it also reduces brake pad wear. It does not recover all the energy used, and it works less effectively when the battery is full or very cold.",
+
+    "AC impact on EV range":
+        "Air conditioning and heating draw power from the same battery that drives the vehicle. In hot weather the AC compressor can reduce range by roughly 5-15%, depending on the temperature, vehicle size, and how long the AC runs. The effect is larger in slow traffic because the vehicle spends more time using energy for cooling without covering much distance. To limit the loss, pre-cool the cabin while the vehicle is still plugged in, use a moderate temperature setting, and use the eco climate mode if available.",
+
+    "Driving speed and range":
+        "Range usually falls as speed increases because air resistance grows rapidly with speed (roughly with the square of speed). Very low speeds are not always the most efficient either, because auxiliary loads like lights and AC keep using energy. Most EVs are most efficient at moderate, steady speeds, often around 40-60 km/h. Highway speeds can noticeably reduce range compared with city driving. Smooth, steady driving with gentle acceleration helps you get closer to the predicted range.",
+
+    "Tyre pressure and range":
+        "Under-inflated tyres have more rolling resistance, so the motor must use more energy to move the vehicle and range drops. Low pressure also increases tyre wear and can affect handling and safety. Check pressure regularly (at least monthly, and before long trips) when the tyres are cold, and follow the pressure recommended by the manufacturer, which is usually shown on a sticker in the door frame or in the owner's manual. Proper inflation can help recover some lost range.",
+
+    "EV maintenance":
+        "EVs need less routine maintenance than petrol or diesel vehicles because they have no engine oil, spark plugs, exhaust, or clutch. Items that still need regular attention include tyres (pressure, rotation, and wear), brakes (brake pads last longer thanks to regenerative braking, but brake fluid should be checked), coolant for the battery and power electronics, the 12V auxiliary battery, cabin air filter, wipers, suspension, and software updates. Follow the manufacturer's service schedule and have the battery health checked periodically.",
+
+    "Battery temperature":
+        "Batteries work best within a moderate temperature window, typically around 15-35 degrees C. In cold conditions the battery's chemical reactions slow down, so usable capacity and charging speed drop and range is reduced. In very hot conditions, the battery management system may limit power and charging speed to protect the cells, and constant high heat accelerates degradation. Many EVs have thermal management systems (liquid cooling or heating) to keep the pack in a safe range. Parking in shade and avoiding fast charging right after hard driving in extreme heat can help.",
+
+    "Charging cost":
+        "Charging cost = energy added (kWh) x electricity price per kWh, with some additional energy lost during charging. For example, adding 30 kWh at a price of Rs. 8 per kWh would cost about Rs. 240. Home charging is usually cheapest, while public and fast chargers generally cost more per kWh. Tariffs differ by state, electricity provider, time of day, and charging network, so check your local rate. Cost per km is typically much lower than for a petrol vehicle.",
+
+    "EV vs petrol vehicles":
+        "EVs are generally more energy-efficient than petrol vehicles because electric motors convert a much larger share of energy into motion. EVs usually have lower running costs, fewer moving parts, lower maintenance needs, instant torque, quiet operation, and no tailpipe emissions. Petrol vehicles usually have a lower purchase price, faster refuelling, and easier refuelling access, while EVs depend on charging infrastructure and can have a limited range on long trips. The best choice depends on your daily distance, access to charging, budget, and usage pattern.",
+
+    "Motor efficiency":
+        "Motor efficiency describes how much of the electrical energy taken from the battery is converted into useful mechanical power at the wheels, with the rest lost as heat. Modern EV motors often reach about 85-95% efficiency under good operating conditions, which is much higher than a typical petrol engine. A more efficient motor uses less battery energy for the same distance, which increases range. Efficiency varies with speed and load, so it is not constant, and losses in the controller, gearbox, and wiring also matter.",
+
+    "Traffic and terrain impact":
+        "Both traffic and terrain change how much energy a trip uses. Stop-and-go traffic means frequent acceleration, which uses a lot of energy, although regenerative braking recovers part of it, and AC or accessories keep drawing power while the vehicle moves slowly. Hilly terrain increases energy use on climbs because the motor must work against gravity, while descents can return some energy through regeneration. Flat roads with smooth, steady traffic are usually the most efficient, so range on hilly or congested routes is typically lower than on flat, free-flowing roads."
 }
+
+# Topics added for the extra EV Assistant questions. Each topic lists
+# specific phrases; the topic with the strongest phrase match wins.
+# Generic single words (such as just "speed" or "battery") are left to
+# the original keyword rules in find_answer().
+EXTRA_TOPIC_PHRASES = [
+    ("Battery lifespan and degradation", [
+        "lifespan", "life span", "degrad", "battery life", "battery health",
+        "battery last", "last longer", "how long does the battery",
+        "battery wear", "battery warranty", "capacity loss", "state of health"
+    ]),
+    ("Battery charging time", [
+        "charging time", "charge time", "time to charge", "take to charge",
+        "long to charge", "long does it take to charge", "fast charging",
+        "fast charger", "full charge", "hours to charge", "charging duration",
+        "charging speed", "how long to charge", "charging take"
+    ]),
+    ("Regenerative braking", [
+        "regenerative", "regen", "one pedal", "one-pedal", "braking",
+        "recover energy", "energy recovery", "brake energy"
+    ]),
+    ("AC impact on EV range", [
+        "air conditioning", "air-conditioning", "air conditioner",
+        "ac impact", "ac usage", "ac affect", "ac on", "aircon", "a/c",
+        "climate control", "heater", "heating", "cabin cooling", "ac and range",
+        "use of ac", "using ac", "with ac", "ac drain"
+    ]),
+    ("Driving speed and range", [
+        "speed and range", "high speed", "higher speed", "highway",
+        "top speed", "driving faster", "drive faster", "speed affect",
+        "speed impact", "speed effect", "speed reduce", "speed on range",
+        "fast driving", "km/h and range", "vehicle speed"
+    ]),
+    ("Tyre pressure and range", [
+        "tyre", "tire", "tyres", "tires", "pressure", "inflat",
+        "rolling resistance", "air pressure"
+    ]),
+    ("EV maintenance", [
+        "maintenance", "maintain", "servicing", "service cost", "service schedule",
+        "upkeep", "brake pad", "oil change", "repair", "regular service",
+        "look after", "take care"
+    ]),
+    ("Battery temperature", [
+        "battery temperature", "battery temp", "battery heat", "overheat",
+        "thermal", "battery cooling", "battery cold", "battery hot",
+        "cold weather", "hot weather", "heat affect", "cold affect",
+        "temperature of the battery", "temperature affect", "temperature impact",
+        "winter", "summer"
+    ]),
+    ("Charging cost", [
+        "charging cost", "cost of charging", "cost to charge", "charging price",
+        "charging fee", "charging charges", "electricity cost", "electricity bill",
+        "electricity price", "price per unit", "per unit", "per kwh", "tariff",
+        "cost per km", "running cost", "how much does it cost", "how much to charge",
+        "cost of electricity", "charge cost", "cost of ev charging"
+    ]),
+    ("EV vs petrol vehicles", [
+        "petrol", "diesel", "gasoline", "ice vehicle", "fuel car",
+        "fuel vehicle", "ev vs", "vs ev", "electric vs", "versus",
+        "better than", "compared to", "compare with", "combustion",
+        "conventional vehicle", "conventional car"
+    ]),
+    ("Motor efficiency", [
+        "motor efficiency", "motor efficient", "efficient motor",
+        "motor losses", "motor loss", "motor performance", "efficiency of the motor",
+        "efficiency of motor", "how efficient"
+    ]),
+    ("Traffic and terrain impact", [
+        "traffic and terrain", "terrain", "hilly", "uphill", "downhill",
+        "slope", "congestion", "stop and go", "stop-and-go", "traffic jam",
+        "traffic impact", "traffic affect", "traffic effect", "road condition",
+        "heavy traffic", "hills", "gradient"
+    ]),
+]
 
 
 def find_answer(question):
     if question in EV_ANSWERS:
         return EV_ANSWERS[question]
 
-    query = question.lower()
+    query = question.lower().strip()
+
+    # Typed questions: try the new, more specific topics first.
+    import re as _re
+    best_key = None
+    best_score = 0
+    for topic_key, phrases in EXTRA_TOPIC_PHRASES:
+        score = sum(len(p) for p in phrases if p in query)
+        # "AC" is matched as a whole word so it is not found inside
+        # words such as "accuracy" or "capacity".
+        if topic_key == "AC impact on EV range" and _re.search(r"\bac\b", query):
+            score += 6
+        if score > best_score:
+            best_key = topic_key
+            best_score = score
+    if best_key:
+        return EV_ANSWERS[best_key]
 
     keywords = {
         ("battery", "charge", "capacity", "kwh"): "Battery capacity (kWh)",
@@ -192,7 +318,10 @@ def find_answer(question):
     }
 
     for words, answer_key in keywords.items():
-        if any(word in query for word in words):
+        if any(
+            _re.search(r"\bac\b", query) if word == "ac" else word in query
+            for word in words
+        ):
             return EV_ANSWERS[answer_key]
 
     return (
@@ -866,7 +995,19 @@ def show_assistant():
         "What is EV range?",
         "Battery capacity (kWh)",
         "How do I charge an EV?",
-        "Why can EV range change?"
+        "Why can EV range change?",
+        "Battery lifespan and degradation",
+        "Battery charging time",
+        "Regenerative braking",
+        "AC impact on EV range",
+        "Driving speed and range",
+        "Tyre pressure and range",
+        "EV maintenance",
+        "Battery temperature",
+        "Charging cost",
+        "EV vs petrol vehicles",
+        "Motor efficiency",
+        "Traffic and terrain impact"
     ]
 
     for index, question in enumerate(quick_questions):
