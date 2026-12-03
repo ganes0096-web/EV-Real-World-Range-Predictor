@@ -323,11 +323,8 @@ div[class*="st-key-vehicle_logo_"] button[kind="primary"] {
     margin-bottom: 8px;
 }
 
-/* ========================================================
-   IMPORTANT: STREAMLIT WIDGET LABELS
-   ======================================================== */
+/* STREAMLIT WIDGET LABELS */
 
-/* Label container */
 div[data-testid="stWidgetLabel"],
 label[data-testid="stWidgetLabel"] {
     display: block !important;
@@ -339,7 +336,6 @@ label[data-testid="stWidgetLabel"] {
     margin-bottom: 7px !important;
 }
 
-/* Label text and nested elements */
 div[data-testid="stWidgetLabel"] *,
 label[data-testid="stWidgetLabel"] * {
     color: #153C2A !important;
@@ -355,7 +351,6 @@ label[data-testid="stWidgetLabel"] * {
     overflow-wrap: break-word !important;
 }
 
-/* Streamlit label variants */
 .stNumberInput label,
 .stSelectbox label,
 .stSlider label,
@@ -530,12 +525,12 @@ small {
     padding: 25px 0 5px 0;
 }
 
-/* FLOATING CHATBOT */
+/* FLOATING CHATBOT - DESKTOP */
 
 .st-key-assistant_launcher {
     position: fixed;
     right: 25px;
-    bottom: 24px;
+    bottom: 110px;
     z-index: 99999;
     width: 64px;
 }
@@ -655,6 +650,7 @@ div[data-testid="stDialog"] input {
 /* MOBILE LAYOUT */
 
 @media (max-width: 700px) {
+
     .main-heading {
         font-size: 29px;
     }
@@ -675,9 +671,11 @@ div[data-testid="stDialog"] input {
         font-size: 14px;
     }
 
+    /* MOBILE CHATBOT POSITION */
+
     .st-key-assistant_launcher {
         right: 14px;
-        bottom: 15px;
+        bottom: 100px;
     }
 
     div[class*="st-key-vehicle_logo_"] button {
