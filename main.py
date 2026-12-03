@@ -388,25 +388,49 @@ st.markdown("""
 
 /* HERO BANNER */
 
-.hero {
-    background: linear-gradient(120deg, #123D2A, #20754A);
-    border-radius: 18px;
-    padding: 27px 30px;
-    color: #FFFFFF !important;
-    margin: 12px 0 25px 0;
+.hero{
+    position:relative;
+    overflow:hidden;
+    border-radius:28px;
+    padding:40px;
+    background:
+    linear-gradient(135deg,#0F172A 0%,#166534 50%,#22C55E 100%);
+    color:white;
+    box-shadow:0 20px 50px rgba(0,0,0,.25);
 }
 
-.hero-title {
-    font-size: 25px;
-    font-weight: 750;
-    margin-bottom: 6px;
-    color: #FFFFFF !important;
+.hero::before{
+    content:"";
+    position:absolute;
+    width:400px;
+    height:400px;
+    border-radius:50%;
+    background:rgba(255,255,255,.08);
+    top:-150px;
+    right:-100px;
 }
 
-.hero-text {
-    color: #FFFFFF !important;
-    font-size: 15px;
-    line-height: 1.7 !important;
+.hero::after{
+    content:"⚡";
+    position:absolute;
+    right:40px;
+    top:20px;
+    font-size:120px;
+    opacity:.12;
+}
+
+.hero-title{
+    font-size:42px;
+    font-weight:900;
+    color:white;
+    margin-bottom:12px;
+}
+
+.hero-text{
+    font-size:18px;
+    line-height:1.7;
+    max-width:700px;
+    opacity:.95;
 }
 
 /* SECTION TITLES */
@@ -620,32 +644,25 @@ small {
 
 /* RESULT CARDS */
 
-.result-card {
-    background: #FFFFFF;
-    border: 1px solid #E3EEE7;
-    border-radius: 14px;
-    padding: 19px;
-    min-height: 112px;
-    box-shadow: 0 3px 12px rgba(20, 60, 40, 0.04);
+.result-card{
+    background:rgba(255,255,255,.9);
+    backdrop-filter:blur(14px);
+    border-radius:20px;
+    padding:25px;
+    border:1px solid rgba(255,255,255,.4);
+
+    box-shadow:
+    0 10px 30px rgba(0,0,0,.08);
+
+    transition:.3s;
 }
 
-.result-label {
-    color: #294B37 !important;
-    font-size: 13px;
-    line-height: 1.6 !important;
-    margin-bottom: 8px;
+.result-card:hover{
+    transform:translateY(-8px);
+    box-shadow:
+    0 20px 40px rgba(0,0,0,.12);
 }
 
-.result-value {
-    color: #17633C !important;
-    font-size: 27px;
-    font-weight: 800;
-}
-
-.result-unit {
-    color: #405B49 !important;
-    font-size: 12px;
-}
 
 /* INFORMATION CARDS */
 
@@ -1409,19 +1426,41 @@ profile = VEHICLE_PROFILES[vehicle_type]
 st.caption(f"Selected: {profile['icon']} {vehicle_type}")
 
 st.markdown(
-    f"""
-    <div class="info-card">
-        <strong>{profile['icon']} {vehicle_type}</strong><br>
-        {profile['description']}<br>
-        <span style="color:#52675B;font-size:13px;">
-            Default battery: {profile['battery']} kWh
-            &nbsp; | &nbsp;
-            Motor: {profile['motor']} kW
-            &nbsp; | &nbsp;
-            Weight: {profile['weight']} kg
-        </span>
-    </div>
-    """,
+    """
+<style>
+.veh-card{display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:linear-gradient(135deg,#F3FAF6 0%,#FFFFFF 55%);border:1px solid #DCEAE1;border-left:6px solid #25A36A;border-radius:20px;padding:22px 26px;box-shadow:0 10px 28px rgba(19,67,43,.08);animation:vehfade .45s ease both;}
+.veh-badge{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:34px;background:radial-gradient(circle at 30% 25%,#FFFFFF,#DDF1E6);border:2px solid #BFE0CE;box-shadow:0 6px 16px rgba(37,163,106,.20);flex:0 0 auto;}
+.veh-main{flex:1 1 220px;min-width:0;}
+.veh-name{font-size:22px;font-weight:800;color:#173D2A !important;letter-spacing:-.3px;line-height:1.2;}
+.veh-desc{font-size:14.5px;color:#3C5A49 !important;margin-top:3px;}
+.veh-chips{display:flex;gap:10px;flex-wrap:wrap;flex:0 1 auto;}
+.veh-chip{background:#FFFFFF;border:1px solid #D3E6DA;border-radius:14px;padding:10px 16px;text-align:center;min-width:104px;box-shadow:0 3px 10px rgba(19,67,43,.05);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;}
+.veh-chip:hover{transform:translateY(-3px);border-color:#25A36A;box-shadow:0 10px 20px rgba(37,163,106,.16);}
+.veh-chip-icon{font-size:17px;line-height:1;}
+.veh-chip-value{font-size:17px;font-weight:800;color:#176B42 !important;margin-top:4px;line-height:1.1;}
+.veh-chip-label{font-size:11px;font-weight:650;color:#52675B !important;margin-top:3px;letter-spacing:.3px;text-transform:uppercase;}
+@keyframes vehfade{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+@media (max-width:700px){.veh-card{padding:16px 16px;gap:14px;}.veh-chips{width:100%;}.veh-chip{flex:1 1 0;min-width:0;padding:9px 8px;}}
+</style>
+"""
+    '<div class="veh-card">'
+    f'<div class="veh-badge">{profile["icon"]}</div>'
+    '<div class="veh-main">'
+    f'<div class="veh-name">{vehicle_type}</div>'
+    f'<div class="veh-desc">{profile["description"]}</div>'
+    '</div>'
+    '<div class="veh-chips">'
+    '<div class="veh-chip"><div class="veh-chip-icon">🔋</div>'
+    f'<div class="veh-chip-value">{profile["battery"]} kWh</div>'
+    '<div class="veh-chip-label">Battery</div></div>'
+    '<div class="veh-chip"><div class="veh-chip-icon">⚙️</div>'
+    f'<div class="veh-chip-value">{profile["motor"]} kW</div>'
+    '<div class="veh-chip-label">Motor</div></div>'
+    '<div class="veh-chip"><div class="veh-chip-icon">⚖️</div>'
+    f'<div class="veh-chip-value">{profile["weight"]} kg</div>'
+    '<div class="veh-chip-label">Weight</div></div>'
+    '</div>'
+    '</div>',
     unsafe_allow_html=True
 )
 
