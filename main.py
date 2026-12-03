@@ -978,7 +978,22 @@ st.markdown("""
 
 /* Top bar */
 header[data-testid="stHeader"] {
-    background: rgba(245, 248, 246, 0.94) !important;
+    background: transparent !important;
+}
+/* Hide the local-only Deploy button */
+div[data-testid="stAppDeployButton"],
+.stDeployButton,
+[data-testid="stToolbar"] .stAppDeployButton {
+    display: none !important;
+}
+/* Slim green accent line across the top of the page */
+.stApp::before {
+    content: "";
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #102F24, #176B42, #25A36A);
+    z-index: 1000;
 }
 header[data-testid="stHeader"] * {
     color: #24563B !important;
@@ -1056,6 +1071,79 @@ header[data-testid="stHeader"] * {
     white-space: nowrap;
 }
 .ev-history-table tbody tr:nth-child(even) td { background: #F3F8F5; }
+
+/* Page title and subtitle */
+.main-heading {
+    font-size: 46px;
+    font-weight: 850;
+    letter-spacing: -1.8px;
+    line-height: 1.1;
+    background: linear-gradient(90deg, #0F3D2A 0%, #176B42 55%, #25A36A 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent !important;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 8px;
+}
+.main-subtitle {
+    color: #3C5A49 !important;
+    font-size: 16.5px;
+    margin-bottom: 28px;
+}
+
+/* Green banner */
+.hero {
+    background:
+        radial-gradient(circle at 88% 15%, rgba(255, 255, 255, 0.16), transparent 38%),
+        linear-gradient(115deg, #0F2E23 0%, #176B42 58%, #25A36A 100%);
+    border-radius: 22px;
+    padding: 32px 36px;
+    box-shadow: 0 16px 38px rgba(19, 83, 52, 0.20);
+}
+.hero-title { font-size: 31px; letter-spacing: -0.6px; margin-bottom: 8px; }
+.hero-text { font-size: 16px; max-width: 760px; opacity: 0.95; }
+.hero-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.hero-chips span {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    color: #FFFFFF !important;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12.5px;
+    font-weight: 650;
+}
+
+/* Dashboard overview cards */
+.dashboard-overview-title { color: #3C5A49; letter-spacing: 2px; }
+.dashboard-overview-card {
+    border-left: 4px solid #25A36A;
+    padding: 18px 20px;
+}
+.dashboard-overview-icon {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: #E3F1E8;
+    font-size: 21px;
+    margin-bottom: 13px;
+}
+.dashboard-overview-value { font-size: 30px; }
+.dashboard-overview-label { color: #4A6657; font-size: 12.5px; }
+
+@media (max-width: 700px) {
+    .main-heading { font-size: 32px; letter-spacing: -1.2px; }
+    .main-subtitle { font-size: 14.5px; }
+    .hero { padding: 22px 20px; border-radius: 18px; }
+    .hero-title { font-size: 23px; }
+    .hero-text { font-size: 14px; }
+    .hero-chips span { font-size: 11.5px; padding: 5px 11px; }
+    .dashboard-overview-value { font-size: 24px; }
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -1199,6 +1287,11 @@ st.markdown("""
     <div class="hero-text">
         Enter your vehicle specifications and driving conditions
         to estimate your electric vehicle's driving range.
+    </div>
+    <div class="hero-chips">
+        <span>🤖 Machine-learning prediction</span>
+        <span>🚘 5 vehicle types</span>
+        <span>📄 PDF report</span>
     </div>
 </div>
 """, unsafe_allow_html=True)
